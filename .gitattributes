@@ -1,5 +1,7 @@
 * text=auto
 *.cmd text eol=crlf
+KUR.cmd -text
+kurulum-parcalari/* binary
 *.sh text eol=lf
 kurulum/LISANS.txt -text
 LISANSLAR/* -text

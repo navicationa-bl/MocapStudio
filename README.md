@@ -2,15 +2,16 @@
 
 Videodan gövde, parmak, yüz, ağız ve göz hareketi yakalayan masaüstü uygulaması. Blender, Unity ve Unreal Engine için FBX, GLB, BVH ve ARKit adlı yüz eğrileri yazar. Dosyalar gerçek Blender'da sınandı; Unity ve Unreal'da içe aktarma denenmedi.
 
-## İndir
+## İndir ve kur
 
-**[MocapStudio-Kurulum.exe](https://github.com/navicationa-bl/MocapStudio/releases/latest/download/MocapStudio-Kurulum.exe)** (Windows 10 veya üzeri, 64 bit, 149 MB)
+**[ZIP dosyasını indirin](https://github.com/navicationa-bl/MocapStudio/archive/refs/heads/main.zip)** (yaklaşık 150 MB; Windows 10 veya üzeri, 64 bit)
 
-1. Dosyayı indirip çalıştırın. Kurulum imzasız olduğu için Windows "bilinmeyen yayımcı" uyarısı verir: **Ek bilgi › Yine de çalıştır**.
-2. İlk kullanımda yaklaşık 2,2 GB yapay zekâ modeli bir kez indirilir. Videolarınız bilgisayarınızdan çıkmaz.
-3. Videoyu pencereye sürükleyin, kişinin boyunu girin, **Hareketi yakala** düğmesine basın.
+1. İnen ZIP dosyasına sağ tıklayıp **Tümünü ayıkla** deyin.
+2. Çıkan klasördeki **`KUR.cmd`** dosyasına çift tıklayın. Kurulum parçalarını birleştirir, dosyayı denetler ve kurulumu başlatır.
+3. Windows "bilinmeyen yayımcı" uyarısı verirse **Ek bilgi › Yine de çalıştır** seçin. Kurulum dosyası imzalı değildir.
+4. Programı açın, videoyu pencereye sürükleyin, kişinin boyunu girin ve **Hareketi yakala** düğmesine basın. İlk kullanımda yaklaşık 2,2 GB yapay zekâ modeli bir kez indirilir. Videolarınız bilgisayarınızdan çıkmaz.
 
-Ayrıntılı anlatım: [KILAVUZ.html](https://github.com/navicationa-bl/MocapStudio/releases/latest/download/KILAVUZ.html) (indirip tarayıcıda açın; programda da **Yardım** menüsündedir).
+Kurulumdan sonra ayıkladığınız klasörü silebilirsiniz. Ayrıntılı anlatım klasördeki `KILAVUZ.html` dosyasındadır; programda da **Yardım** menüsünden açılır.
 
 ## Doğruluk
 
@@ -51,6 +52,7 @@ NVIDIA kartı olan Linux bilgisayarlarda `onnxruntime-directml` yerine `onnxrunt
 | `mocapstudio/ui` | arayüz |
 | `eklentiler` | Blender eklentisi ve Unity betiği |
 | `kurulum` | Windows paketinin kaynakları (NSIS) |
+| `kurulum-parcalari` | hazır kurulum dosyasının parçaları; `KUR.cmd` birleştirir (GitHub tek dosyada en fazla 100 MB kabul ediyor) |
 | `tests` | testler; `MOCAP_BLENDER_PY` bpy kurulu bir Python'u gösterirse dosyalar gerçek Blender ile karşılaştırılır |
 | `LISANSLAR` | üçüncü taraf lisans metinleri |
 
