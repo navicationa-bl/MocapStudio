@@ -1,0 +1,20 @@
+﻿MocapStudio – kullanım koşulları ve üçüncü taraf lisansları
+
+Ürettiğiniz hareketler ve dışa aktardığınız dosyalar size aittir; oyun, film ve ticari projelerde serbestçe kullanabilirsiniz.
+
+Program "olduğu gibi" sunulur. Videodan hareket yakalama bir ölçümdür ve hata payı vardır; tıbbi teşhis veya güvenlik açısından kritik kararlar için kullanılmamalıdır. Yalnızca çekmeye ve kullanmaya hakkınız olan videoları işleyin.
+
+Program aşağıdaki açık bileşenleri kullanır. Tam metinler kurulum klasöründeki LISANSLAR dizinindedir.
+
+1) SAM 3D Body (Meta) – SAM License
+   İlk kullanımda indirilir. Ticari kullanım serbesttir. Askeri amaçlar, savaş, nükleer endüstri, casusluk, silah geliştirme ve ITAR kapsamındaki kullanımlar YASAKTIR. Kurulumu ve modeli kullanarak bu lisansı da kabul etmiş olursunuz.
+2) MHR gövde modeli (Meta) – Apache-2.0
+3) RTMW / MMPose (OpenMMLab) – Apache-2.0
+4) YOLOX (Megvii) – Apache-2.0
+5) MediaPipe (Google) – Apache-2.0
+6) ICT-FaceKit yüz modeli (USC Institute for Creative Technologies) – MIT
+7) ONNX Runtime ve DirectML (Microsoft) – MIT ve Microsoft yazılım koşulları
+8) Qt / PySide6 – LGPL-3.0. Kitaplıklar ayrı DLL dosyaları halindedir ve kendi derlediğiniz sürümle değiştirilebilir. Kaynak kod: https://code.qt.io
+9) Python, NumPy, SciPy, OpenCV, Matplotlib, PyOpenGL ve diğer Python paketleri – ilgili açık kaynak lisansları
+
+"Kabul ediyorum" düğmesine basarak bu koşulları kabul edersiniz.

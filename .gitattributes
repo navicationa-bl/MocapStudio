@@ -1,0 +1,8 @@
+* text=auto
+*.cmd text eol=crlf
+*.sh text eol=lf
+kurulum/LISANS.txt -text
+LISANSLAR/* -text
+*.npz binary
+*.ico binary
+*.png binary

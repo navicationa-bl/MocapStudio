@@ -1,0 +1,8 @@
+mediapipe==1.5.0
+numpy==2.5.5
+scipy==1.18.1
+onnxruntime-directml==1.24.4
+opencv-contrib-python==5.1.0.95
+pyside6-essentials==6.12.1
+pyopengl==4.0.0
+certifi==2026.11.20

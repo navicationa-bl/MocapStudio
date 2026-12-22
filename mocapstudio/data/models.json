@@ -1,0 +1,218 @@
+[
+ {
+  "path": "sam3d_vith/body_model.lbs",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/body_model.lbs",
+  "bytes": 27639256,
+  "sha256": "9a1a3c27bc22a10d4b1558929c5138cdd0211bd70d933e560e391081ef65920c",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/correctives.bin",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/correctives.bin",
+  "bytes": 54061380,
+  "sha256": "7c9d2c74edeaa244e965dc7291f1448e3b8adb7928e4a216dcab621add3414d8",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/hand_runtime.bin",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/hand_runtime.bin",
+  "bytes": 5228,
+  "sha256": "07a8a27748be5a02f8d8962420a583061b73c2c985a6458bdb78b46b7c32d974",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/keypoint_mapping.bin",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/keypoint_mapping.bin",
+  "bytes": 6552,
+  "sha256": "8557544394112fec275c8342e2049ded8667a143a04c78fc7231b8bd0f9d559f",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/vith_backbone_fp16.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/vith_backbone_fp16.onnx",
+  "bytes": 1263855853,
+  "sha256": "5831f150da2b2e53f4d93b317dd921fd306589d5c1d40a4ec8bc4eada4847ace",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/token_initializer_body_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/token_initializer_body_fp32.onnx",
+  "bytes": 21628245,
+  "sha256": "4ad7d4991411b03188b48d0747a77caa966a29fe08d38c6e1ea2f4d691026637",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/token_initializer_hand_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/token_initializer_hand_fp32.onnx",
+  "bytes": 21628245,
+  "sha256": "5683cf32886fbc18c3b76feef34640e04108fa4e98acb5b1b9088bbb4fe3b32e",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_layer0_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_layer0_fp32.onnx",
+  "bytes": 26323265,
+  "sha256": "16f62a9af204dd834180625075c6a03d54ee73e59d82b69921c97c927586f31e",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_layer1_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_layer1_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "9c29f3f2e472ef2bbe4ce986df86674e7c8114f04a1179eae080da0babf7ab30",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_layer2_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_layer2_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "711c677d79a31fe5df0273ea4cf3cde2e9a2721c645a044844619e24c1a38353",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_layer3_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_layer3_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "d3a469566861df7a3070dd6ce5187ae6d1a036edd520854bc58b0e2b2fbe6395",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_layer4_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_layer4_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "26f4aaf9cb1ed58b9d38deb910cded665e5f788bb7412a8a5773299e8a278323",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_layer5_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_layer5_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "66a316faa2a473c4c56dc0990da6ab7eef3259b20d5ef94223281cde5a4406e6",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_layer0_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_layer0_fp32.onnx",
+  "bytes": 26323265,
+  "sha256": "75a370487e79c0493b2aec3a90f7144b7cdb307fbf503cdd70a7ac23ac643f1d",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_layer1_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_layer1_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "350a51910d8c4859766c49923dbc9474cdfb5c6533e38d325dd7ca9fcebc8bbd",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_layer2_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_layer2_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "0a13a95a09210bd89b7ff46ede1f1b091c44334976fd9e4761ac839a9cfa6e22",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_layer3_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_layer3_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "9053eb109c8e9f38902f3989252cff45efbfc0c08941f11a21f92d0f8b10fda7",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_layer4_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_layer4_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "9031c37b97059e3d21a6353f23d6b6dfa4300dafeaafe6574b5a964c8008a770",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_layer5_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_layer5_fp32.onnx",
+  "bytes": 26323753,
+  "sha256": "cf4e158f2084addc44c88ee710cd27a4a2231e624a780a811dd8a6a6639b0f0f",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_body_final_norm_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_body_final_norm_fp32.onnx",
+  "bytes": 8635,
+  "sha256": "95884d9e544564144d28c846e8b4501807817121fbc5b47b524450d67e00033b",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/decoder_hand_final_norm_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/decoder_hand_final_norm_fp32.onnx",
+  "bytes": 8635,
+  "sha256": "48fb348bad1e21257cb3c9f5c8c51b609f6e1c56666a7a32657b344e963a59b6",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/raw_head_body_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/raw_head_body_fp32.onnx",
+  "bytes": 10541055,
+  "sha256": "63cd56790fc4c09438ef12ae6da9851d2820f1e433181721e295f6dda5d4d945",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/raw_head_hand_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/raw_head_hand_fp32.onnx",
+  "bytes": 10541055,
+  "sha256": "ac5aafb76e55d81a86f5b2aedf958fda018b6ccc8d9d4718aec2ea36ae0cf796",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/keypoint_updater_body_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/keypoint_updater_body_fp32.onnx",
+  "bytes": 13681958,
+  "sha256": "d150b5c9cf78a76005d3933f038191a625acd4b60930fd1ab77421ba6ce24dcc",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/keypoint_updater_hand_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/keypoint_updater_hand_fp32.onnx",
+  "bytes": 13681958,
+  "sha256": "0065a63f6955c1ae3a1c224cdfe320c015d54d8e512ebfd63073a9e74312afec",
+  "license": "sam"
+ },
+ {
+  "path": "sam3d_vith/hand_box_head_fp32.onnx",
+  "url": "https://huggingface.co/KitsuMate/sam-3d-body-onnx/resolve/1bcab38d403557b22523b228d630e20f7e8e62a0/onnx/vith/hand_box_head_fp32.onnx",
+  "bytes": 8423022,
+  "sha256": "22320c2910beffe442dc2b8aa47a22a11b1cc194ac1d89b20c374b36d6ed03db",
+  "license": "sam"
+ },
+ {
+  "path": "rtmwx.onnx",
+  "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-x_simcc-cocktail13_pt-ucoco_270e-384x288-0949e3a9_20230925.zip",
+  "bytes": 343227726,
+  "sha256": "e2635599f6d14152af4bb3e97f90881a782b003857514c76cc341794364ffbdd",
+  "member": "20230928/rtmpose_onnx/rtmw-x_simcc-cocktail13_pt-ucoco_270e-384x288-0949e3a9_20230925/end2end.onnx",
+  "member_bytes": 368653488,
+  "member_sha256": "b2dd00cce207d3c1503e35cc77a82ecd7092dcbdfe4a3c692ec4cdc3cf40c804",
+  "license": "apache"
+ },
+ {
+  "path": "yolox.onnx",
+  "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/yolox_m_8xb8-300e_humanart-c2c7a14a.zip",
+  "bytes": 94223081,
+  "sha256": "a000224fd8ba283202bc62d4a5fcdfe353adb9f468777dbac1ea2ada2093adde",
+  "member": "20230928/yolox_onnx/yolox_m_8xb8-300e_humanart-c2c7a14a/end2end.onnx",
+  "member_bytes": 101400344,
+  "member_sha256": "3dea6513388889f0fff4b77bf7a26013600321b9eb9ceb0e9a400a82572f5f23",
+  "license": "apache"
+ },
+ {
+  "path": "face_landmarker.task",
+  "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+  "bytes": 3758596,
+  "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+  "license": "apache"
+ },
+ {
+  "path": "hand_landmarker.task",
+  "url": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+  "bytes": 7819105,
+  "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+  "license": "apache"
+ }
+]

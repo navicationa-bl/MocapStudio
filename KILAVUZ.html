@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MocapStudio kullanım kılavuzu</title>
+<style>
+:root{--bg:#fbfbfa;--fg:#1d2026;--mut:#5c6370;--line:#dfe2e7;--acc:#1f5fc4;--box:#f1f4f9}
+@media(prefers-color-scheme:dark){:root{--bg:#15181e;--fg:#e6e8ec;--mut:#9aa3b2;--line:#2c323d;--acc:#7eb0ff;--box:#1d222b}}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 "Segoe UI",system-ui,sans-serif;max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 5rem}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 .4rem}h2{font-size:1.3rem;margin:2.6rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--line)}h3{font-size:1.02rem;margin:1.5rem 0 .3rem}
+p,li{max-width:42rem}a{color:var(--acc)}li{margin:.25rem 0}table{border-collapse:collapse;width:100%;margin:.8rem 0;font-size:.95rem}th,td{text-align:left;vertical-align:top;padding:.45rem .7rem .45rem 0;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+.note{background:var(--box);border-radius:8px;padding:.8rem 1rem;margin:1rem 0}code,kbd{font:.9em Consolas,monospace;background:var(--box);border:1px solid var(--line);border-radius:4px;padding:.05em .35em}nav li{margin:0}.t{overflow-x:auto}.lead{color:var(--mut);margin-top:0}
+</style></head><body>
+<h1>MocapStudio kullanım kılavuzu</h1>
+<p class="lead">Videodan gövde, parmak, ağız, yüz ve göz hareketi; Blender, Unity ve Unreal Engine için hazır animasyon.</p>
+<nav><ol><li><a href="#hizli">Beş adımda ilk animasyon</a></li><li><a href="#cekim">Doğru sonuç veren çekim</a></li><li><a href="#kamera">Birden fazla kamera</a></li><li><a href="#duzeltme">Kontrol ve düzeltme</a></li><li><a href="#aktarim">Blender, Unity ve Unreal'a aktarma</a></li><li><a href="#dogruluk">Doğruluk: ölçülen değerler ve sınırlar</a></li><li><a href="#sistem">Sistem ve hız</a></li><li><a href="#sorun">Sorun giderme</a></li></ol></nav>
+
+<h2 id="hizli">Beş adımda ilk animasyon</h2>
+<ol>
+<li><b>Videoyu açın.</b> Dosyayı pencereye sürükleyin ya da <b>Video aç…</b> düğmesini kullanın.</li>
+<li><b>Hareketi yakala</b> düğmesine basın. İlk seferde modeller (yaklaşık 2,2 GB) bir kez indirilir. Videoda birden çok kişi varsa önce <b>Kişileri bul</b> deyip kişiyi listeden ya da görüntüde tıklayarak seçin.</li>
+<li><b>Sonucu izleyin.</b> Solda video ve üzerine çizilen iskelet, sağda 3B karakter vardır. Alttaki şeritler sonucun görüntüyle ne kadar örtüştüğünü gösterir: yeşil iyi, kırmızı zayıf. Tek kamerada derinlik hatası bu şeritlerde <b>görünmez</b>; sonucu <b>Yan</b> görünümden de izleyin.</li>
+<li><b>Zayıf yerleri düzeltin.</b> <kbd>Z</kbd> tuşu sizi sıradaki zayıf bölgeye götürür.</li>
+<li><b>Dışa aktar</b> sekmesinde hedef programı seçip kaydedin.</li>
+</ol>
+<div class="note">Kişinin gerçek boyunu biliyorsanız <b>Kişinin boyu</b> alanına yazın. Tek kameradan boy ancak tahmin edilir; doğru boy, adım uzunluklarını ve yer değiştirmeyi doğrudan düzeltir.</div>
+
+<h2 id="cekim">Doğru sonuç veren çekim</h2>
+<p>Program karanlıkta, kalabalıkta ve hareketli kamerayla da çalışır, fakat görünmeyeni ölçemez. Doğruluğu en çok artıranlar, önem sırasıyla:</p>
+<ol>
+<li><b>Vücudun tamamı kadrajda olsun.</b> Ayaklar görünmüyorsa zemin teması ve yer değiştirme tahmindir.</li>
+<li><b>İkinci bir kamera ekleyin.</b> Kolun gövde arkasında kalması ve derinlik hatası en çok böyle azalır.</li>
+<li><b>Hızlı hareket için kısa pozlama kullanın</b> (1/250 sn veya daha hızlı, 60 fps). Bulanık parmak ve ayak ölçülemez.</li>
+<li><b>Yüz ve parmaklar büyük görünsün.</b> Yüz en az 150 piksel, el en az 60 piksel olmalı. Tam boy çekimde 4K kayıt bunu sağlar. Konuşma sahnesinde ikinci kamerayı yüze yakın tutun.</li>
+<li><b>Klibin başında 1 saniye kameraya ifadesiz bakın.</b> Sonra o karede <b>Bu karede yüz ifadesiz</b> ve <b>Bu karede kameraya bakıyor</b> düğmelerine basın. Kişiye özgü sabit hata böylece silinir.</li>
+<li>Dar kollu, düz renk giysi; yumuşak ve önden ışık; gözlüksüz ve maskesiz yüz tercih edin.</li>
+</ol>
+
+<h2 id="kamera">Birden fazla kamera</h2>
+<p>Aynı hareketi çeken iki veya daha çok videoyu birlikte açın. Kayıtların aynı anda başlaması gerekmez; program zaman kaymasını hareketten bulur ve kamera konumlarını kişinin vücudundan hesaplar, dama tahtası istemez.</p>
+<ul><li>Kameralar sabit dursun ve aralarında 45–100 derece açı olsun.</li><li>Videoda birden çok insan varsa program seçtiğiniz kişiyi öteki kameralarda kıyafet renginden bulur ve kimi seçtiğini yazar. Yanlışsa ya da benzer giyinenler varsa soldaki listeden o kamerayı açıp kişiyi elle seçin.</li><li>Kişi en az birkaç saniye bütün kameralarda görünsün ve hareketsiz durmasın.</li><li>Bütün kameralar aynı kare hızında çeksin. Farklı hızlar otomatik eşitlenir ama en iyi sonuç eşit hızdadır.</li><li>Listedeki ilk video ana kameradır; yüzü en iyi gören kamerayı ilk sıraya koyun.</li></ul>
+
+<h2 id="duzeltme">Kontrol ve düzeltme</h2>
+<p>Zaman çizelgesinde <kbd>Shift</kbd> basılıyken sürükleyerek aralık seçin. Her düzeltme birkaç saniyede yeniden çözülür ve <kbd>Ctrl</kbd>+<kbd>Z</kbd> ile geri alınır.</p>
+<div class="t"><table><tr><th>Sorun</th><th>Çözüm</th></tr>
+<tr><td>Birkaç karede iskelet yanlış yere atlıyor</td><td>Aralığı seçip <b>Hatalı: yok say ve aradan geçir</b></td></tr>
+<tr><td>Yerdeki ayak kayıyor</td><td>Aralığı seçip <b>Sol/Sağ ayak yerde</b></td></tr>
+<tr><td>Zıplarken ayak yere yapışıyor</td><td>Aralığı seçip <b>Sol/Sağ ayak havada</b></td></tr>
+<tr><td>Karakter hafif eğik duruyor</td><td><b>Zemini otomatik düzelt</b> açık olsun; ayaklar görünüyor olmalı</td></tr>
+<tr><td>Yüz sürekli hafif gülüyor ya da kaş kalkık</td><td>İfadesiz bir karede <b>Bu karede yüz ifadesiz</b></td></tr>
+<tr><td>Bakış hep yana kaymış</td><td>Kameraya bakılan bir karede <b>Bu karede kameraya bakıyor</b></td></tr>
+<tr><td>Hareket titrek ya da fazla yumuşak</td><td><b>Yumuşatma</b> kaydırıcısı</td></tr></table></div>
+<p>Kısayollar: <kbd>Boşluk</kbd> oynat, <kbd>←</kbd> <kbd>→</kbd> kare kare, <kbd>Z</kbd> sıradaki zayıf bölge, <kbd>Ctrl</kbd>+<kbd>S</kbd> projeyi kaydet. Proje dosyası ölçümleri de saklar; yeniden açınca videoyu tekrar taramak gerekmez.</p>
+
+<h2 id="aktarim">Blender, Unity ve Unreal'a aktarma</h2>
+<h3>Blender (3.6 ve üzeri)</h3>
+<ol><li>Hedef olarak Blender seçip FBX ya da GLB kaydedin, Blender'da <b>Dosya › İçe Aktar</b> ile açın.</li><li>Hareketi kendi karakterinize taşımak için bir kez eklentiyi kurun: <b>Düzenle › Tercihler › Eklentiler › Diskten kur</b>, dosya <code>eklentiler/blender/mocapstudio_aktar.py</code>.</li><li>3B görünümde <kbd>N</kbd> tuşuna basın, <b>MocapStudio</b> sekmesinde Kaynak ve Karakter iskeletlerini seçip aktarın. Mixamo, Ready Player Me, MakeHuman, AvatarSDK ve Unreal kemik adları tanınır.</li></ol>
+<h3>Unity (2021.3 ve üzeri)</h3>
+<ol><li><code>eklentiler/unity/MocapStudioIceAktar.cs</code> dosyasını projenizde <code>Assets/Editor</code> klasörüne koyun.</li><li>Hedef olarak Unity seçip FBX kaydedin ve <code>Assets/MocapStudio</code> klasörüne atın. Betik dosyayı Humanoid yapar; betiksiz çalışırsanız <b>Rig › Animation Type: Humanoid</b> seçin.</li><li>Klibi herhangi bir Humanoid karakterin Animator'ında kullanın. Parmaklar dahil aktarılır.</li><li>Yüz ve ağız için <b>Araçlar › MocapStudio › Yüz eğrilerini karakterime taşı</b>. Karakterinizin yüzünde ARKit adlı blendshape'ler bulunmalıdır.</li><li>Animasyon karakteri kendisi yürütmeyecekse dışa aktarırken <b>Yerinde (in-place)</b> işaretleyin.</li></ol>
+<h3>Unreal Engine (5.x)</h3>
+<ol><li>Hedef olarak Unreal seçip FBX kaydedin. Kemik adları UE5 Manny/Quinn düzenindedir ve kök kemiği vardır.</li><li>Content Browser'a sürükleyin, <b>Skeleton</b> alanını boş bırakın, <b>Import Animations</b> ve <b>Import Morph Targets</b> açık olsun.</li><li>İçe aktarılan animasyona sağ tıklayıp <b>Retarget Animations</b> ile kendi karakterinize (MetaHuman dahil) aktarın.</li><li>Yüz eğrileri ARKit adlarıyla gelir. MetaHuman yüzünde bu eğriler, ARKit eşlemesi yapan yüz animasyon planında (Live Link Face ile aynı adlar) kullanılır.</li></ol>
+<h3>Diğer biçimler</h3>
+<p><b>BVH</b> yalnızca gövde ve parmak kemiklerini, <b>yüz CSV</b> 52 ARKit değerini ve göz açılarını kare kare içerir. <b>Mixamo</b> hedefi kemik adlarını <code>mixamorig:</code> önekiyle yazar.</p>
+
+<h2 id="dogruluk">Doğruluk: ölçülen değerler ve sınırlar</h2>
+<p>Hiçbir program videodan yüzde 100 kesin hareket çıkaramaz. Tek kamera derinliği doğrudan görmez, gövdenin arkasında kalan el ise görüntüde hiç yoktur. MocapStudio bu yüzden her kareye bir güven değeri verir ve düzeltme araçları sunar. Güven değeri her hatayı yakalamaz (aşağıya bakın).</p>
+<!--D0--><p>Aşağıdaki sayılar geliştirme sırasında yapılan ölçümlerdir. Hata, sonucun referanstan ortalama uzaklığıdır.</p>
+<h3>Gövde, gerçek laboratuvar çekimi</h3>
+<div class="t"><table><tr><th>Koşul</th><th>Ortalama hata</th></tr><tr><td>Tek kamera (4 ayrı kamerayla ayrı ayrı)</td><td>31–55 mm, ortalama 43 mm</td></tr><tr><td>2 kamera (6 ayrı çift)</td><td>24–36 mm, ortalama 30 mm</td></tr><tr><td>4 kamera</td><td>29 mm</td></tr><tr><td>Ayar yaparken hiç kullanılmayan çekim, kısa boylu kişi, tek kamera, boy girilmeden</td><td>80 mm</td></tr><tr><td>Aynı çekim, boy girilince</td><td>36 mm</td></tr><tr><td>Aynı çekim, 2 kamera, boy girilmeden</td><td>69 mm; boyut farkı çıkarılınca 28 mm</td></tr></table></div>
+<ul>
+<li><b>Boyu mutlaka girin.</b> Program görüntüden boyu kesin bilemez. Son çekimdeki kişiyi yaklaşık beşte bir büyük sandı; duruş doğruydu, ölçü yanlıştı.</li>
+<li>Referans, dört kameranın laboratuvar kalibrasyonuyla üçgenlenmesidir. Vücut noktalarını bulan yapay zekâ modeli programdakiyle aynıdır, yani o modelin kendi hatası bu sayılara <b>yansımaz</b>. İşaretleyicili bir stüdyo sistemiyle karşılaştırma yapılmadı.</li>
+<li>İlk üç satırdaki çekim, programın ayarları seçilirken de kullanıldı. Sizin videonuzda hata daha yüksek olabilir.</li>
+</ul>
+<h3>Parmak, ağız ve gözler</h3>
+<p>Bunlar kesin değeri bilinen <b>sanal karakterlerde</b> ölçüldü. Gerçek kişide ölçülmedi. "Uyum" iki eğrinin benzerliğidir; 1,00 birebir aynı demektir.</p>
+<div class="t"><table><tr><th>Ölçülen</th><th>Yakın çekim</th><th>Tam boy çekimde hızlı dans</th></tr><tr><td>Parmak konumu</td><td>8 mm</td><td>9–11 mm</td></tr><tr><td>Parmak bükülmesi</td><td>10°, uyum 0,90</td><td>13–14°, uyum 0,69–0,79</td></tr><tr><td>Ağız açıklığı ve genişliği</td><td>uyum 0,97; dudak konumu 2–3,5 mm</td><td>ölçülmedi</td></tr><tr><td>Göz kırpma</td><td>uyum 0,97–0,98</td><td>uyum 0,92–0,96</td></tr><tr><td>Bakış yönü</td><td>5,8°</td><td>7,0°</td></tr><tr><td>Gövde</td><td>32 mm (görünen üst gövde)</td><td>52 mm</td></tr></table></div>
+<h3>Zor görüntü</h3>
+<p>Aynı dans klibi yapay olarak bozulup yeniden yakalandı. Süreden kazanmak için bu denemelerde 3B ağ daha seyrek çalıştırıldı.</p>
+<div class="t"><table><tr><th>Görüntü</th><th>Gövde</th><th>Parmak bükülmesi</th><th>Bakış</th><th>Göz kırpma uyumu</th></tr><tr><td>Temiz</td><td>52 mm</td><td>13–14°</td><td>7°</td><td>0,92–0,96</td></tr><tr><td>Çok karanlık ve kumlu</td><td>61 mm</td><td>23–25°</td><td>14°</td><td>0,46–0,60</td></tr><tr><td>Hareket bulanıklığı</td><td>63 mm</td><td>28–29°</td><td>18°</td><td>0,50–0,60</td></tr><tr><td>Çok düşük çözünürlük (180×320)</td><td>71 mm</td><td>29–30°</td><td>22°</td><td>yok</td></tr><tr><td>Önden geçen engel</td><td>61 mm</td><td>18–20°</td><td>6°</td><td>0,51–0,62; direğin arkasındaki kırpma görülemedi</td></tr></table></div>
+<p>Gövde zor koşullarda kullanılabilir kalır. Parmak ve gözler için elin ve yüzün net görünmesi şarttır; görüntüde olmayan ayrıntıyı program ancak tahmin eder.</p>
+<h3>Diğer</h3>
+<div class="t"><table><tr><th>Ölçülen</th><th>Sonuç</th></tr><tr><td>Yere tam basan ayağın kayması</td><td>karede 1 mm’den az, zemine batma yok</td></tr><tr><td>Eğik tutulmuş kameranın düzeltilmesi (4 gerçek kamera)</td><td>1,6–3,2° hata</td></tr><tr><td>FBX ve GLB dosyasının Blender’da açılınca farkı</td><td>0,01 mm’den az</td></tr></table></div>
+<h3>Bilinmesi gereken sınırlar</h3>
+<ul>
+<li><b>Güven değeri her hatayı yakalamaz.</b> Tek kameralı dans testinde bileğin 15 cm’den fazla saptığı karelerin yalnızca bir bölümü düşük güvenle işaretlendi. Özellikle kol gövdenin arkasındayken ya da kameraya doğru uzanırken sonucu yandan da izleyin.</li>
+<li>Ekran kartıyla çalışma, Unity ve Unreal Engine’e aktarma gerçek donanımda ve gerçek programlarda denenmedi.</li>
+</ul>
+<h3>En iyi sonuç için</h3>
+<p>Boyu girin, iki veya daha çok kamera kullanın, yüzü ve elleri büyük ve net çekin, klibin başında 1 saniye ifadesiz bakın, sonucu izleyip hatalı aralıkları elle düzeltin.</p><!--D1-->
+
+<h2 id="sistem">Sistem ve hız</h2>
+<ul><li>Windows 10 (1903) veya üzeri, 64 bit; 16 GB bellek önerilir; kurulum ve modeller için yaklaşık 5 GB boş disk.</li><li>DirectX 12 destekleyen ekran kartı (NVIDIA, AMD, Intel) otomatik kullanılır. Ekran kartı yoksa işlemciyle de çalışır ama çok yavaştır.</li><li>İşleme gerçek zamanlı değildir; doğruluk için bütün klip birlikte çözülür.</li><li>Videolarınız bilgisayarınızdan çıkmaz. İnternet yalnızca modellerin ilk indirilmesinde kullanılır.</li></ul>
+<div class="t"><table><tr><th>Kalite</th><th>Ne yapar</th><th>Ne zaman</th></tr><tr><td>En yüksek doğruluk</td><td>3B ağ her karede, ellere 8 ayrı bakış</td><td>Son sürüm, hızlı hareket</td></tr><tr><td>Dengeli</td><td>3B ağ 3 karede bir, 2B ağlar her karede</td><td>Çoğu sahne</td></tr><tr><td>Hızlı</td><td>3B ağ 8 karede bir</td><td>Ön izleme, ekran kartı olmayan bilgisayar</td></tr></table></div>
+<p>Toplu iş için komut satırı da vardır: <code>yakala.cmd video.mp4 -o klasor --hedef unity --bicim fbx,csv</code></p>
+
+<h2 id="sorun">Sorun giderme</h2>
+<ul><li><b>Windows "bilinmeyen yayımcı" uyarısı veriyor.</b> Kurulum dosyası ücretli bir sertifikayla imzalı değildir. <b>Ek bilgi › Yine de çalıştır</b> seçin.</li><li><b>Model indirme yarıda kaldı.</b> Yeniden başlatın, kaldığı yerden sürer. "Sunucu yoğun" yazarsa beklemeniz yeterlidir.</li><li><b>Bellek yetmedi.</b> Dengeli ya da Hızlı kaliteyi seçin veya videoyu kısaltın.</li><li><b>Kişi bulunamadı.</b> Kişinin en az üst gövdesi görünmeli ve boyu kadrajın onda birinden büyük olmalıdır.</li><li><b>Kamera hareketi yanlış algılandı.</b> <b>Kamera hareketi</b> seçeneğini elle Sabit ya da Hareketli yapın.</li></ul>
+<p class="lead">Üçüncü taraf lisansları kurulum klasöründeki LISANSLAR dizinindedir. SAM 3D Body modeli askeri ve silah amaçlı işlerde kullanılamaz.</p>
+</body></html>
