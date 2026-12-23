@@ -216,7 +216,7 @@ class Tracker:
 class Analyzer:
     def __init__(self, models, device='auto', threads=0, log=None, cache=True):
         from .runtime import session_factory
-        self.cache = cache_dir() if cache is True else cache or None; self.dir = models; self.make = session_factory(device, threads); self.log = log or (lambda s: None)
+        self.cache = cache_dir() if cache is True else cache or None; self.dir = models; self.make = session_factory(device, threads, os.path.join(self.cache or models, 'aygit.json')); self.log = log or (lambda s: None)
         self._m = {}
 
     def model(self, k):
@@ -295,7 +295,7 @@ class Analyzer:
     def slow(self):
         """Why the 3D network runs on the processor, or ''."""
         if self.make.device == 'cpu':
-            return 'ekran kartı bulunamadı'
+            return self.make.why or 'işlemci seçildi'
         s = getattr(self._m.get('sam'), 'sessions', lambda: [])()
         return 'ekran kartı bu modeli çalıştıramadı' if any(x.get_providers()[0] == 'CPUExecutionProvider' for x in s) else ''
 
@@ -384,7 +384,8 @@ class Analyzer:
                 r['iris'][k], r['face_spread'][k] = f['iris'], f['spread']
                 r['face_blur'][k] = sharpness(img, f['pts'])
         if k in key:
-            o = self.model('sam').infer([img], [b], K[None], hands=fingers)
+            seen = [max(q[9 + s, 2], q[(91, 112)[s]:(112, 133)[s], 2].mean()) >= .25 for s in (0, 1)]      # a hand outside the picture needs no look of its own
+            o = self.model('sam').infer([img], [b], K[None], hands=fingers, visible=np.array([seen]))
             sam['k'].append(k)
             for c in ('rots', 'kp3d', 'cam_t', 'kp2d', 'scale', 'shape'):
                 sam[c].append(o[c][0].astype(np.float32))

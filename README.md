@@ -34,6 +34,10 @@ Videodan yüzde 100 kesin hareket çıkarmak mümkün değildir. Geliştirme sı
 
 ## Sürümler
 
+**1.1.1**
+- Ekran kartı ile işlemci ilk kullanımda ölçülür ve hızlı olan kullanılır. Önceki sürümler, işlemciden yavaş olsa bile her zaman ekran kartını seçiyordu.
+- Kadrajda görünmeyen el için ayrıca 3B analiz yapılmaz; bir el görünmüyorsa 3B ağın süresi yaklaşık dörtte bir, iki el de görünmüyorsa yarıdan fazla kısalır.
+
 **1.1.0**
 - Düzeltildi: 528 kareden uzun her video ölçümden sonra "operands could not be broadcast" hatasıyla duruyordu. 1.0 sürümünde kaydedilmiş, hareketi hesaplanamamış projeler açılınca kendiliğinden tamamlanır.
 - Ölçümler ara ara saklanır; durdurulan ya da çöken yakalama kaldığı yerden sürer.

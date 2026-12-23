@@ -1,11 +1,11 @@
 {
- "version": "1.1.0",
+ "version": "1.1.1",
  "runtime": 1,
- "notes": "Uzun videolardaki hata giderildi; ölçümler artık yarıda kalsa da saklanıyor.",
+ "notes": "Ekran kartı ile işlemciden hızlı olanı kendisi seçer; zayıf ekran kartlı bilgisayarlarda belirgin hızlanır.",
  "app": {
-  "file": "guncelleme/MocapStudio-1.1.0.zip",
-  "bytes": 3082875,
-  "sha256": "3c50629c5fcd31d79fc3646b565b9c4af5c519e67002c95b3448ecdc8dca4bc4"
+  "file": "guncelleme/MocapStudio-1.1.1.zip",
+  "bytes": 3085143,
+  "sha256": "06aa8b193483207466ca521fcf74da80764d9ac10a75513015bce9aa7455d85b"
  },
  "setup": {
   "parts": [

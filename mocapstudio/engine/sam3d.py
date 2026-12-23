@@ -127,8 +127,8 @@ class SAM3D:
         return pose
 
     # -- full pipeline -----------------------------------------------------------------------------------------
-    def infer(self, imgs, boxes, Ks, hands=True, hand_boxes=None):
-        """imgs: RGB uint8 list; boxes: xyxy; Ks: (B,3,3). Returns dict of batched arrays."""
+    def infer(self, imgs, boxes, Ks, hands=True, hand_boxes=None, visible=None):
+        """imgs: RGB uint8 list; boxes: xyxy; Ks: (B,3,3). visible (B,2): hands worth a look, the others keep the pose of the body network. Returns dict of batched arrays."""
         Ks = np.asarray(Ks, float)
         b = self.prepare(imgs, boxes, Ks, 1.25)
         feat = self.features(b['x'])
@@ -151,7 +151,13 @@ class SAM3D:
         Kl = Ks.copy()
         L = self.prepare([np.ascontiguousarray(im[:, ::-1]) for im in imgs], lb, Kl, 0.9)
         Rb = self.prepare(imgs, box[:, 1], Ks, 0.9)
-        fh = self.features(np.concatenate([L['x'], Rb['x']]))
+        look = np.stack([L['size'], Rb['size']], 1) > 64                 # smaller hands would be rejected below in any case
+        if visible is not None:
+            look &= visible
+        x = np.concatenate([L['x'], Rb['x']]); go = look.T.ravel()        # each look costs as much as the whole body
+        fh = np.zeros((2 * n,) + feat.shape[1:], np.float32)
+        if go.any():
+            fh[go] = self.features(x[go])
         lo, ro = self.decode('hand', fh[:n], L), self.decode('hand', fh[n:], Rb)
         m = self.mhr
         lo['scale'][:, 9] = (m.scale_mean[8] + m.scale_comps[8, 8] * lo['scale'][:, 8] - m.scale_mean[9]) / m.scale_comps[9, 9]
@@ -170,7 +176,7 @@ class SAM3D:
         inside = np.stack([np.abs(lo['kp2d_crop']).max((1, 2)) < 0.5, np.abs(ro['kp2d_crop']).max((1, 2)) < 0.5], 1)
         # crop keypoints of non-hand joints are at the wrist frame origin, so they never leave the box spuriously
         dist = np.stack([np.linalg.norm(l2d - o['kp2d'][:, 62], axis=-1) / L['size'], np.linalg.norm(r2d - o['kp2d'][:, 41], axis=-1) / Rb['size']], 1)
-        ok = (diff < 1.4) & (np.stack([L['size'], Rb['size']], 1) > 64) & inside & (dist < 0.25)
+        ok = (diff < 1.4) & look & inside & (dist < 0.25)
 
         # refine the body with the precise wrist positions as prompts
         pr = np.stack([r2d, l2d, o['kp2d'][:, 8], o['kp2d'][:, 7]], 1)

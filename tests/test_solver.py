@@ -251,6 +251,37 @@ def test_update_versions():
     assert update.number('1.10.0') > update.number('1.9.3') > update.number('1.9') and not update.installed() and update.at_start() is False and len(update.number(__version__)) == 3
 
 
+
+def test_the_faster_of_card_and_processor_is_used():
+    import tempfile, time
+    from types import SimpleNamespace
+    from mocapstudio.engine.runtime import session_factory, LIGHT, DEEP
+    base = {'light': .002, 'deep': .036}
+
+    def pick(light=1.0, deep=1.0, bad=(), nan=False, folder=None):
+        """light, deep: how many times faster the pretend card is; bad: kinds it cannot open."""
+        opened = []
+
+        def open_(path, dev):
+            kind = 'deep' if 'sam3d' in path else 'light'; opened.append((kind, dev))
+            if dev == 'directml' and kind in bad:
+                raise RuntimeError('not enough memory')
+            def run(names, feed):
+                time.sleep(base[kind] / ({'light': light, 'deep': deep}[kind] if dev == 'directml' else 1)); return [np.full(3, np.nan if nan and dev == 'directml' else 1.0)]
+            return SimpleNamespace(run=run, get_inputs=lambda: [SimpleNamespace(name='x', type='tensor(float)', shape=['n', 3, 4])], get_outputs=lambda: [], get_providers=lambda: ['Dml' if dev == 'directml' else 'CPUExecutionProvider'])
+        with tempfile.TemporaryDirectory() as d:
+            memo = os.path.join(folder or d, 'ara', 'aygit.json'); m = session_factory('auto', 0, memo, open_, ['directml', 'cpu']); m(os.path.join(d, LIGHT)); m(os.path.join(d, *DEEP.split('/'))); n = len(opened)
+        return m.light, m.deep, m.why, opened, n
+    r = pick(.3, .1); assert r[:3] == ('cpu', 'cpu', 'ekran kartı işlemciden yavaş') and ('deep', 'directml') not in r[3], r      # GT 710: the big network never touches it
+    assert pick(8, 8)[:3] == ('directml', 'directml', '')
+    r = pick(3, .2); assert r[:2] == ('directml', 'cpu') and r[2], r
+    r = pick(8, 8, ('deep',)); assert r[:2] == ('directml', 'cpu') and 'belle' in r[2], r
+    assert pick(8, 8, ('light', 'deep'))[:2] == ('cpu', 'cpu') and pick(8, 8, nan=True)[:2] == ('cpu', 'cpu')
+    with tempfile.TemporaryDirectory() as d:
+        a, b = pick(.3, .1, folder=d), pick(.3, .1, folder=d); assert a[:3] == b[:3] and b[4] == 2 < a[4], (a[4], b[4])              # timed once per computer
+    m = session_factory('auto', 0, None, lambda p, dev: SimpleNamespace(dev=dev), ['cpu']); assert m('x/' + LIGHT).dev == 'cpu' and m.why == 'ekran kartı bulunamadı'
+
+
 if __name__ == '__main__':
     import time
     for k, f in list(globals().items()):
