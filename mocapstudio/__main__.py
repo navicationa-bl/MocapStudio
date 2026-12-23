@@ -15,9 +15,15 @@ def _log_file():
 if sys.stdout is None or sys.stderr is None:
     _f = _log_file(); sys.stdout = sys.stdout or _f; sys.stderr = sys.stderr or _f
 
-from .cli import main as cli  # noqa: E402
-
 if len(sys.argv) > 1 and sys.argv[1] in ('yakala', 'indir', '-h', '--help'):
+    from .cli import main as cli
     sys.exit(cli())
+from . import update  # noqa: E402
+if update.at_start():                                                   # other program files are in place now: forget the loaded ones and begin again
+    import importlib
+    import runpy
+    for _k in [k for k in sys.modules if k == 'mocapstudio' or k.startswith('mocapstudio.')]:
+        del sys.modules[_k]
+    importlib.invalidate_caches(); runpy.run_module('mocapstudio', run_name='__main__', alter_sys=True); sys.exit()
 from .ui.main import main  # noqa: E402
 sys.exit(main())

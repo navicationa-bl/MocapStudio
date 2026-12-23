@@ -36,6 +36,7 @@ class Guarded:
             if self.good > 20 and self.good % 50 or all(np.isfinite(o).all() for o in out if isinstance(o, np.ndarray) and o.dtype.kind == 'f'):
                 return out
         except Exception as e:
+            print('ekran kartı hatası:', str(e)[:300])
             if self.good > 3 and 'memory' in str(e).lower():              # a full card is reported to the user, not hidden behind a crawl
                 raise
         c = self.cpu(); out = c.run(names, feed, *a)                      # invalid input would fail here as well
@@ -68,9 +69,10 @@ def session_factory(device='auto', threads=0):
         try:
             r = ort.InferenceSession(path, so, providers=prov)
             return r if len(prov) == 1 else Guarded(r, lambda: ort.InferenceSession(path, cpu_options(), providers=['CPUExecutionProvider']))
-        except Exception:
+        except Exception as e:
             if len(prov) == 1:
                 raise
+            print('ekran kartında açılamadı, işlemciye geçildi:', os.path.basename(path), str(e)[:300])
             return ort.InferenceSession(path, cpu_options(), providers=['CPUExecutionProvider'])
     make.device = dev
     return make

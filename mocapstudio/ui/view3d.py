@@ -100,7 +100,7 @@ class View3D(QOpenGLWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         f = QSurfaceFormat(); f.setVersion(3, 3); f.setProfile(QSurfaceFormat.CoreProfile); f.setSamples(4); f.setDepthBufferSize(24); self.setFormat(f)
-        self.setMinimumSize(320, 240); self.sk = None; self.motion = None; self.i = 0; self.dirty = True; self.ready = False
+        self.setMinimumSize(220, 180); self.sk = None; self.motion = None; self.i = 0; self.dirty = True; self.ready = False
         self.yaw, self.pitch, self.dist, self.tgt = .5, .12, 4.2, np.array([0, .95, 0.]); self.fov = np.radians(34); self.mode = 'serbest'; self.last = None; self.trail = True
         self.setFocusPolicy(Qt.StrongFocus)
 

@@ -3,6 +3,7 @@
 # usage: paketle.sh <empty work folder> <output.exe>
 set -euo pipefail
 K=$(cd "$(dirname "$0")" && pwd); A=$(dirname "$K"); W=$(realpath -m "$1"); OUT=$(realpath -m "$2"); mkdir -p "$W"; cd "$W"
+V=$(sed -n "s/^__version__ = '\(.*\)'/\1/p" "$A/mocapstudio/__init__.py"); echo "sürüm $V"
 CC=$(command -v x86_64-w64-mingw32-gcc-win32 || command -v x86_64-w64-mingw32-gcc)
 
 # 1. Windows Python and packages (kept in the work folder, downloaded once)
@@ -19,5 +20,5 @@ rm -rf scipy/*/tests scipy/*/*/tests numpy/*/tests numpy/tests matplotlib/tests 
 cd "$W/app"; cp -r "$A/mocapstudio" "$A/eklentiler" "$A/LISANSLAR" "$A/KILAVUZ.html" "$K/yakala.cmd" .; cp python/LICENSE.txt LISANSLAR/Python_PSF.txt; find . -name __pycache__ -prune -exec rm -rf {} +
 
 # 3. launcher and installer
-cd "$K"; x86_64-w64-mingw32-windres baslat.rc -O coff -o "$W/rc.o"; "$CC" -Os -s -municode -mwindows baslat.c "$W/rc.o" -o "$W/app/MocapStudio.exe"
-makensis -V2 -DKAYNAK="$W/app" -DCIKTI="$OUT" kurulum.nsi; ls -la "$OUT"
+cd "$K"; x86_64-w64-mingw32-windres "-DSURUM=\\\"$V\\\"" "-DSURUM_SAYI=${V//./,},0" baslat.rc -O coff -o "$W/rc.o"; "$CC" -Os -s -municode -mwindows baslat.c "$W/rc.o" -o "$W/app/MocapStudio.exe"
+makensis -V2 -DSURUM="$V" -DKAYNAK="$W/app" -DCIKTI="$OUT" kurulum.nsi; ls -la "$OUT"

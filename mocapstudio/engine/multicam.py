@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
+from .errors import UserError
 from .rot import mat_to_quat, quat_to_mat, rotvec_to_mat, mat_to_rotvec, normalize
 from .skeleton import FLIP, I, BODY2D
 from .solve import fill_rot, score_weight, camera_up
@@ -62,18 +63,19 @@ def _mean_rot(R, w=None):
 
 
 def calibrate(raws, rig, shifts=None, max_shift=None, refine_focal=True, frames=70):
-    """Returns shifts, extrinsics [(R,t)] relative to the y-up world of camera 0, and the mean reprojection error (px)."""
+    """Returns shifts, extrinsics [(R,t)] relative to the y-up world of camera 0, the reprojection error (px) and how well the cameras agree."""
     n = raws[0].n; pose = [_pose(r, rig) for r in raws]
+    alike = [None] * (len(raws) - 1)
     if shifts is None:
-        sig = [signature(p[0]) for p in pose]; ms = max_shift or min(int(10 * raws[0].fps), n - 20)
-        shifts = [0] + [find_shift(sig[0], s, ms)[0] for s in sig[1:]]
+        sig = [signature(p[0]) for p in pose]; best = [find_shift(sig[0], s, max_shift or max(n, len(s)) - 20) for s in sig[1:]]
+        shifts = [0] + [d for d, _ in best]; alike = [c for _, c in best]
     C = len(raws)
     ok = np.ones(n, bool)
     for r, d in zip(raws, shifts):
         i = np.arange(n) + d; ok &= (i >= 0) & (i < r.n); j = np.clip(i, 0, r.n - 1); ok &= r.seen[j] & (r.kp[j, 5:17, 2].mean(1) > .35)
     f = np.nonzero(ok)[0]
     if len(f) < 8:
-        raise ValueError('Kameraların ortak gördüğü yeterli kare yok.')
+        raise UserError('Kameraların ortak gördüğü yeterli kare yok.')
     f = f[np.unique(np.linspace(0, len(f) - 1, min(frames, len(f))).astype(int))]
     P0 = pose[0][1][f]                                                  # camera-0 axes (OpenCV), metres
     ext = [(np.eye(3), np.zeros(3))]
@@ -85,7 +87,10 @@ def calibrate(raws, rig, shifts=None, max_shift=None, refine_focal=True, frames=
         ext.append((R, t))
     cid = [BODY2D[i][0] for i in PTS]; m = len(PTS); F = len(f)
     uv = np.stack([r.kp[f + d][:, cid] for r, d in zip(raws, shifts)]); w = score_weight(uv[..., 2]) ** .5
-    K = [np.asarray(r.K, float) for r in raws]
+    for r in raws:                                                      # always from the lens guess, so that solving again never drifts
+        if getattr(r, 'K0', None) is None:
+            r.K0 = np.array(r.K, float)
+    K = [np.array(r.K0, float) for r in raws]
     Q = np.stack([(P[f + d][:, PTS] - P[f + d][:, PTS].mean(1, keepdims=True)) @ R for d, (_, P), (R, _) in zip(shifts, pose, ext)])
     ref = Q.mean(0)                                                     # every camera's 3D guess is wrong mostly along its own depth, so the mean is better than any one
     same = [(i, j) for i in range(C) for j in range(i) if (raws[i].w, raws[i].h) == (raws[j].w, raws[j].h) and abs(K[i][0, 0] / K[j][0, 0] - 1) < 1e-3]
@@ -135,4 +140,16 @@ def calibrate(raws, rig, shifts=None, max_shift=None, refine_focal=True, frames=
         raws[i].K = K[i].copy(); raws[i].K[0, 0] = raws[i].K[1, 1] = K[i][0, 0] * np.exp(c[i, 6])
         p = q[..., :2] / q[..., 2:] * raws[i].K[0, 0] + K[i][:2, 2]
         err.append(np.median(np.linalg.norm(p - uv[i, ..., :2], axis=-1)[w[i] > .5])); ext[i] = (R @ FLIP, t)
-    return list(map(int, shifts)), ext, err
+    tall = [np.nanmedian(r.box[f + d, 3] - r.box[f + d, 1]) for r, d in zip(raws, shifts)]; miss = 100 * max(e / h for e, h in zip(err, tall))
+    return list(map(int, shifts)), ext, err, agreement(alike, miss)
+
+
+def agreement(alike, miss):
+    """Do the videos show the same moment? 'iyi', 'zayif' or 'yok'.
+
+    alike: similarity of the joint-angle curves (0..2), miss: triangulation misfit in % of the body height. Measured on real pairs: the same moment gives
+    1.55-1.74 and 0.22-0.36, different moments 0.43-0.85 and 0.51-2.7. Both must fail before a camera is dropped; a person who sits still has no curve to compare."""
+    a = min([x for x in alike if x is not None], default=2.0)
+    if a < 1.0 and miss > 0.45:
+        return 'yok'
+    return 'zayif' if a < 1.2 or miss > 0.45 else 'iyi'

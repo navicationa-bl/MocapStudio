@@ -5,6 +5,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d, median_filter, uniform_filter1d, binary_opening, binary_closing
 from scipy.sparse import diags, eye as speye, vstack as svstack, csr_matrix
 from scipy.sparse.linalg import spsolve
+from .errors import UserError
 from .rot import (normalize, rotvec_to_mat, mat_to_rotvec, mat_to_quat, quat_to_mat, quat_continuous, slerp, rot_between, twist_angle, axis_mat)
 from .skeleton import NAMES, PARENTS, I, NBODY, BODY2D, HAND70, HAND_JOINTS, SOLE, FLIP, FINGERS, Rig, rig_extra
 from .solver import Problem
@@ -51,8 +52,9 @@ class Cam:
             self.kp[g, o:o + 21, :2] = h[g]; self.kp[g, o:o + 21, 2] = np.clip(.35 + .5 * q[g], 0, 1)[:, None]
         self.shift = int(shift)
 
-    def project(self, X):
-        c = np.einsum('nij,nmj->nmi', self.R, X) + self.t[:, None]
+    def project(self, X, a=0, b=None):
+        """Pixels and depth of world points (N,M,3) seen in frames a..b (all frames by default)."""
+        c = np.einsum('nij,nmj->nmi', self.R[a:b], X) + self.t[a:b, None]
         z = np.maximum(c[..., 2:], 0.05)
         return c[..., :2] / z * [self.K[0, 0], self.K[1, 1]] + self.K[:2, 2], c[..., 2]
 
@@ -205,7 +207,7 @@ def solve_body(cams, tg, rig, G, root, opt, fps, foot=None, iters=8):
         p = Problem(BP, rig.offsets[:NBODY], G[a:b, :NBODY], root[a:b])
         for cam, t in zip(cams, tg):
             uv = cam.kp[a:b, cid, :2]; w = score_weight(cam.kp[a:b, cid, 2]) * base
-            _, z = cam.project(root[a:b, None]); z = z[:, 0]
+            _, z = cam.project(root[a:b, None], a, b); z = z[:, 0]
             px = (2.0 + 0.004 * (cam.raw.box[cam.i[a:b], 3] - cam.raw.box[cam.i[a:b], 1])) * z / cam.K[0, 0]
             sg = np.sqrt(0.012 ** 2 + np.nan_to_num(px, nan=0.1) ** 2)                    # metres at the subject
             p.add_projection(bones, marks, uv, w * (0.015 / sg[:, None]) ** 2, cam.K, cam.R[a:b], cam.t[a:b], 0.015)
@@ -493,7 +495,7 @@ def solve_hand(s, cams, tg, rig, G, root, opt, fps):
         p = Problem(par, rig.offsets[J], G0[a:b, J], wrist[a:b])
         for ci, (cam, t) in enumerate(zip(cams, tg)):
             r, i = cam.raw, cam.i[a:b]
-            _, z = cam.project(wrist[a:b, None]); z = z[:, 0]; m2px = z / cam.K[0, 0]
+            _, z = cam.project(wrist[a:b, None], a, b); z = z[:, 0]; m2px = z / cam.K[0, 0]
             size = 0.19 / np.maximum(m2px, 1e-6)                        # hand length in pixels
             vis = np.clip((size - 14) / 40, 0, 1) * cam.ok[a:b]
             mp = r.hands[i, s]; ms = r.hands_s[i, s]
@@ -664,7 +666,7 @@ def solve(raws, mhr, opt=None, rig=None, extrinsics=None, shifts=None, progress=
         c.kp[ignore] = 0; c.ok &= ~ignore
     tg = [targets(c, rig, n, ignore) for c in cams]
     if all(t is None for t in tg):
-        raise ValueError('Bu aralıkta kullanılabilir kişi bulunamadı.')
+        raise UserError('Bu aralıkta kullanılabilir kişi bulunamadı.')
     base = next(t for t in tg if t is not None)
     G, root = base['G'].copy(), base['root'].copy()
     if len(cams) > 1:

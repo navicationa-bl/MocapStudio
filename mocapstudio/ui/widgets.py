@@ -20,7 +20,7 @@ class VideoView(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumSize(320, 240); self.img = None; self.boxes = []; self.sel = 0; self.lines = []; self.face = None; self.iris = None; self.zoom = 1.0; self.pan = QPointF(0, 0); self.last = None
+        self.setMinimumSize(220, 180); self.img = None; self.boxes = []; self.sel = 0; self.lines = []; self.face = None; self.iris = None; self.zoom = 1.0; self.pan = QPointF(0, 0); self.last = None
         self.show_skel = self.show_face = True; self.setMouseTracking(False)
         self.hint = 'Videoyu buraya sürükleyin'
 

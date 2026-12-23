@@ -1,8 +1,8 @@
 1 ICON "simge.ico"
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION SURUM_SAYI
+PRODUCTVERSION SURUM_SAYI
 BEGIN
- BLOCK "StringFileInfo" BEGIN BLOCK "041f04b0" BEGIN VALUE "FileDescription", "MocapStudio" VALUE "ProductName", "MocapStudio" VALUE "FileVersion", "1.0.0" VALUE "ProductVersion", "1.0.0" END END
+ BLOCK "StringFileInfo" BEGIN BLOCK "041f04b0" BEGIN VALUE "FileDescription", "MocapStudio" VALUE "ProductName", "MocapStudio" VALUE "FileVersion", SURUM VALUE "ProductVersion", SURUM END END
  BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x41f, 1200 END
 END

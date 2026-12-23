@@ -46,6 +46,9 @@ class SAM3D:
         self.half = 'float16' in self.backbone.get_inputs()[0].type
         self.batch = max(1, batch)
 
+    def sessions(self):
+        return [self.backbone]
+
     # -- preparation -------------------------------------------------------------------------------------------
     def prepare(self, imgs, boxes, Ks, pad):
         n = len(imgs)

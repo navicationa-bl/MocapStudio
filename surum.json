@@ -1,0 +1,20 @@
+{
+ "version": "1.1.0",
+ "runtime": 1,
+ "notes": "Uzun videolardaki hata giderildi; ölçümler artık yarıda kalsa da saklanıyor.",
+ "app": {
+  "file": "guncelleme/MocapStudio-1.1.0.zip",
+  "bytes": 3082875,
+  "sha256": "3c50629c5fcd31d79fc3646b565b9c4af5c519e67002c95b3448ecdc8dca4bc4"
+ },
+ "setup": {
+  "parts": [
+   "kurulum-parcalari/MocapStudio-Kurulum.exe.001",
+   "kurulum-parcalari/MocapStudio-Kurulum.exe.002",
+   "kurulum-parcalari/MocapStudio-Kurulum.exe.003",
+   "kurulum-parcalari/MocapStudio-Kurulum.exe.004"
+  ],
+  "bytes": 148680569,
+  "sha256": "6a71b713cd18f73762de1ee8239113dbf291bc6e67422be5a3e2870ab52874d0"
+ }
+}

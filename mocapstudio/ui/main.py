@@ -1,5 +1,6 @@
 """MocapStudio desktop application."""
 import copy
+import html
 import os
 import sys
 import traceback
@@ -8,8 +9,9 @@ from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSettings, QUrl
 from PySide6.QtGui import QAction, QKeySequence, QShortcut, QDesktopServices, QIcon
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter, QLabel, QPushButton, QComboBox, QListWidget, QFileDialog,
                                QProgressBar, QTabWidget, QGroupBox, QFormLayout, QDoubleSpinBox, QSpinBox, QSlider, QCheckBox, QMessageBox, QScrollArea, QToolButton, QLineEdit, QFrame)
-from .. import __version__
+from .. import __version__, update
 from ..engine.detect import Cancelled, QUALITY
+from ..engine.errors import UserError
 from ..engine.pipeline import Take, export
 from ..engine.solve import DEFAULTS
 from .widgets import VideoView, Timeline, overlay
@@ -21,8 +23,8 @@ QGroupBox::title { subcontrol-origin: margin; left: 9px; color: #9fb0c8; } QPush
 QPushButton:hover { background: #37404e; } QPushButton:disabled { color: #666d79; background: #23272f; } QPushButton#ana { background: #2f7de1; border: none; font-weight: 600; padding: 10px; }
 QPushButton#ana:hover { background: #4a90ea; } QPushButton#ana:disabled { background: #2b3d57; color: #8292a8; } QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QListWidget { background: #23272f; border: 1px solid #3a414e; border-radius: 4px; padding: 3px 5px; }
 QTabBar::tab { background: #23272f; padding: 7px 13px; border-top-left-radius: 5px; border-top-right-radius: 5px; margin-right: 2px; } QTabBar::tab:selected { background: #323947; } QTabWidget::pane { border: 1px solid #333843; }
-QProgressBar { background: #23272f; border: 1px solid #3a414e; border-radius: 4px; text-align: center; } QProgressBar::chunk { background: #2f7de1; border-radius: 3px; } QToolButton { background: transparent; border-radius: 4px; padding: 4px 7px; } QToolButton:hover { background: #333a46; }
-QLabel#not { color: #99a3b3; font-size: 9pt; } QSplitter::handle { background: #2a2e37; } QToolTip { background: #333a46; color: #fff; border: 1px solid #4b5565; } QScrollArea { border: none; }
+QProgressBar { background: #23272f; border: 1px solid #3a414e; border-radius: 4px; text-align: center; } QProgressBar::chunk { background: #2f7de1; border-radius: 3px; } QToolButton { background: transparent; border-radius: 4px; padding: 4px 7px; } QToolButton:hover { background: #333a46; } QToolButton#dar { padding: 4px 3px; }
+QLabel#not { color: #99a3b3; font-size: 9pt; } QSplitter::handle { background: #2a2e37; } QToolTip { background: #333a46; color: #fff; border: 1px solid #4b5565; } QScrollArea { border: none; } QFrame#yeni { background: #24405f; border-radius: 6px; } QFrame#yeni QLabel { background: transparent; }
 """
 
 
@@ -33,21 +35,41 @@ class Worker(QThread):
         super().__init__(parent); self.fn = fn; self.stop = False
 
     def run(self):
+        awake(True); r = None; bad = None
         try:
-            self.ok.emit(self.fn(self))
+            r = self.fn(self)
         except (Cancelled, InterruptedError):
-            self.fail.emit('')
-        except MemoryError:
-            self.fail.emit('Bellek yetmedi. "Hızlı" kaliteyi veya daha kısa bir video deneyin.')
-        except ValueError as e:
-            self.fail.emit(str(e))
+            bad = ''
+        except UserError as e:
+            bad = str(e)
         except Exception as e:
-            self.fail.emit(f'{type(e).__name__}: {e}\n\n{traceback.format_exc()[-1500:]}')
+            traceback.print_exc(); m = str(e).lower()                    # goes to gunluk.txt
+            if isinstance(e, MemoryError) or 'memory' in m or 'bad allocation' in m:
+                bad = 'Bellek yetmedi. Açık başka programları kapatın ya da daha kısa bir video deneyin.'
+            elif isinstance(e, OSError):
+                bad = str(e)
+            else:
+                bad = f'Beklenmeyen bir hata oluştu. Bu, programdaki bir kusurdur.\n\nAyrıntı: {type(e).__name__}: {str(e)[:400]}\n\nKusurun giderilmesi için şu dosya gerekir:\n{LOG}'
+        awake(False)
+        self.ok.emit(r) if bad is None else self.fail.emit(bad)
 
     def report(self, f, s):
         if self.stop:
             raise Cancelled
         self.step.emit(float(f), s)
+
+
+LOG = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'MocapStudio', 'gunluk.txt')
+
+
+def awake(on):
+    """Windows must not go to sleep in the middle of a long measurement."""
+    if os.name == 'nt':
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if on else 0x80000000)
+        except Exception:
+            pass
 
 
 def duration(s):
@@ -62,25 +84,27 @@ class Main(QMainWindow):
     def __init__(self, models=None):
         super().__init__()
         from ..engine.models import default_dir
-        self.models = models or default_dir(); self.set = QSettings('MocapStudio', 'MocapStudio'); self.setWindowTitle('MocapStudio'); self.resize(1480, 900); self.setAcceptDrops(True)
-        self.take = None; self.motion = None; self.first = 0; self.i = 0; self.n = 0; self.w = None; self.an = None; self.cam = 0; self.opt = copy.deepcopy(DEFAULTS); self.hist = []; self.path = None; self.play = False; self.dirty_opts = False
+        self.models = models or default_dir(); self.set = QSettings('MocapStudio', 'MocapStudio'); self.setWindowTitle('MocapStudio'); self.setAcceptDrops(True); a = QApplication.primaryScreen().availableGeometry(); self.resize(min(1480, a.width() - 20), min(900, a.height() - 60))
+        self.take = None; self.motion = None; self.first = 0; self.i = 0; self.n = 0; self.w = None; self.an = None; self.cam = 0; self.opt = copy.deepcopy(DEFAULTS); self.hist = []; self.path = None; self.play = False; self.dirty_opts = False; self.kept = False; self.upd = None; self.setup = None
         self._build(); self._enable()
         self.timer = QTimer(self); self.timer.timeout.connect(self._tick)
         self.resolve = QTimer(self); self.resolve.setSingleShot(True); self.resolve.setInterval(500); self.resolve.timeout.connect(self.run_solve)
+        self.utimer = QTimer(self); self.utimer.setInterval(6 * 3600 * 1000); self.utimer.timeout.connect(self.check_update); self.utimer.start()
 
     # ------------------------------------------------------------------------------------------------ layout
     def _build(self):
         from .view3d import View3D
-        c = QWidget(); self.setCentralWidget(c); L = QHBoxLayout(c); L.setContentsMargins(8, 8, 8, 8)
-        left = QWidget(); left.setFixedWidth(318); l = QVBoxLayout(left); l.setContentsMargins(0, 0, 4, 0)
+        c = QWidget(); s = QScrollArea(); s.setWidgetResizable(True); s.setWidget(c); self.setCentralWidget(s); L = QHBoxLayout(c)      # scrolls only if the screen is smaller than everything needs; L.setContentsMargins(8, 8, 8, 8)
+        side = QWidget(); side.setFixedWidth(316); low = QVBoxLayout(side); low.setContentsMargins(0, 0, 4, 0); left = QWidget(); l = QVBoxLayout(left); l.setContentsMargins(0, 0, 4, 0)
+        self.u_box = QFrame(); self.u_box.setObjectName('yeni'); u = QVBoxLayout(self.u_box); self.u_text = QLabel(); self.u_text.setWordWrap(True); u.addWidget(self.u_text); self.u_btn = QPushButton('Şimdi yeniden başlat'); self.u_btn.clicked.connect(self.apply_update); u.addWidget(self.u_btn); self.u_box.hide(); low.addWidget(self.u_box)
         g = QGroupBox('1 · Video'); v = QVBoxLayout(g); self.lst = QListWidget(); self.lst.setMaximumHeight(84); self.lst.currentRowChanged.connect(self._pick_cam); v.addWidget(self.lst)
-        h = QHBoxLayout(); b = QPushButton('Video aç…'); b.clicked.connect(self.add_videos); h.addWidget(b); b = QPushButton('Temizle'); b.clicked.connect(self.clear); h.addWidget(b); v.addLayout(h)
+        h = QHBoxLayout(); b = QPushButton('Video aç…'); b.clicked.connect(self.add_videos); h.addWidget(b); self.b_rem = QPushButton('Çıkar'); self.b_rem.setToolTip('Listede seçili videoyu çıkarır, kalanların ölçümleri korunur.'); self.b_rem.clicked.connect(self.remove_video); h.addWidget(self.b_rem); b = QPushButton('Temizle'); b.clicked.connect(self.clear); h.addWidget(b); v.addLayout(h)
         v.addWidget(note('Aynı anı çeken birden fazla kamera eklerseniz doğruluk belirgin artar. Eşleme ve kalibrasyon otomatiktir.')); l.addWidget(g)
         g = QGroupBox('2 · Yakalama'); f = QFormLayout(g); f.setLabelAlignment(Qt.AlignLeft)
         self.q = QComboBox()
         for t, k in (('En yüksek doğruluk', 'en_yuksek'), ('Dengeli', 'dengeli'), ('Hızlı önizleme', 'hizli')):
             self.q.addItem(t, k)
-        self.q.setToolTip('En yüksek: her karede 3B ağ. Dengeli: 3 karede bir + her karede 2B ağlar. Hızlı: 8 karede bir.'); f.addRow('Kalite', self.q)
+        self.q.setToolTip('3B gövde ağı saniyede kaç kez çalışır: En yüksek 30, Dengeli 10, Hızlı 4. Aradaki karelerde 2B ağlar ölçmeyi sürdürür.'); self.q.setCurrentIndex(1); f.addRow('Kalite', self.q)
         self.height_ = QDoubleSpinBox(); self.height_.setRange(0, 250); self.height_.setSuffix(' cm'); self.height_.setSpecialValueText('Otomatik'); self.height_.setDecimals(0); self.height_.valueChanged.connect(lambda x: self._opt('height', x / 100 if x > 50 else None))
         self.height_.setToolTip('Kişinin gerçek boyu. Girilirse ölçek ve adım uzunlukları birebir olur.'); f.addRow('Kişinin boyu', self.height_)
         self.lens = QComboBox()
@@ -94,16 +118,16 @@ class Main(QMainWindow):
         self.move_.currentIndexChanged.connect(lambda _: self._opt('camera_moves', self.move_.currentData())); f.addRow('Kamera hareketi', self.move_)
         self.person = QComboBox(); self.person.currentIndexChanged.connect(self._person); f.addRow('Kişi', self.person)
         self.b_find = QPushButton('Kişileri bul'); self.b_find.clicked.connect(self.run_find); f.addRow(self.b_find)
-        self.b_run = QPushButton('Hareketi yakala'); self.b_run.setObjectName('ana'); self.b_run.clicked.connect(self.run_capture); f.addRow(self.b_run); l.addWidget(g)
-        self.info = note(''); l.addWidget(self.info); l.addStretch(1)
+        self.b_run = QPushButton('Hareketi yakala'); self.b_run.setObjectName('ana'); self.b_run.clicked.connect(self.run_capture); l.addWidget(g)
+        self.info = note(''); l.addWidget(self.info); l.addStretch(1); s = QScrollArea(); s.setWidgetResizable(True); s.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff); s.setWidget(left); low.addWidget(s, 1); l = low; l.addWidget(self.b_run)
         self.bar = QProgressBar(); self.bar.setRange(0, 1000); self.bar.setFormat(''); l.addWidget(self.bar); self.stat = note('Hazır'); self.stat.setMinimumHeight(34); l.addWidget(self.stat)
-        self.b_stop = QPushButton('Durdur'); self.b_stop.clicked.connect(self.stop); l.addWidget(self.b_stop); L.addWidget(left)
+        self.b_stop = QPushButton('Durdur'); self.b_stop.clicked.connect(self.stop); l.addWidget(self.b_stop); L.addWidget(side)
         mid = QWidget(); m = QVBoxLayout(mid); m.setContentsMargins(0, 0, 0, 0); sp = QSplitter(Qt.Horizontal)
         a = QWidget(); av = QVBoxLayout(a); av.setContentsMargins(0, 0, 0, 0); self.vv = VideoView(); self.vv.personClicked.connect(lambda i: self.person.setCurrentIndex(i)); av.addWidget(self.vv, 1)
-        h = QHBoxLayout(); self.c_sk = QCheckBox('İskelet'); self.c_sk.setChecked(True); self.c_sk.toggled.connect(self._layers); self.c_f = QCheckBox('Yüz'); self.c_f.setChecked(True); self.c_f.toggled.connect(self._layers); h.addWidget(self.c_sk); h.addWidget(self.c_f); h.addStretch(1); h.addWidget(note('Tekerlek: yakınlaş')); av.addLayout(h); sp.addWidget(a)
-        a = QWidget(); av = QVBoxLayout(a); av.setContentsMargins(0, 0, 0, 0); self.v3 = View3D(); av.addWidget(self.v3, 1); h = QHBoxLayout()
+        h = QHBoxLayout(); self.c_sk = QCheckBox('İskelet'); self.c_sk.setChecked(True); self.c_sk.toggled.connect(self._layers); self.c_f = QCheckBox('Yüz'); self.c_f.setChecked(True); self.c_f.toggled.connect(self._layers); h.addWidget(self.c_sk); h.addWidget(self.c_f); h.addStretch(1); self.vv.setToolTip('Fare tekerleği yakınlaştırır'); av.addLayout(h); sp.addWidget(a)
+        a = QWidget(); av = QVBoxLayout(a); av.setContentsMargins(0, 0, 0, 0); self.v3 = View3D(); av.addWidget(self.v3, 1); h = QHBoxLayout(); h.setSpacing(1)
         for t, k in (('Serbest', 'serbest'), ('Ön', 'on'), ('Yan', 'yan'), ('Arka', 'arka'), ('Yüz', 'yuz'), ('Sol el', 'sol_el'), ('Sağ el', 'sag_el')):
-            b = QToolButton(); b.setText(t); b.clicked.connect(lambda _=0, k=k: self.v3.set_view(k)); h.addWidget(b)
+            b = QToolButton(); b.setObjectName('dar'); b.setText(t); b.clicked.connect(lambda _=0, k=k: self.v3.set_view(k)); h.addWidget(b)
         h.addStretch(1); av.addLayout(h); sp.addWidget(a); sp.setSizes([600, 600]); m.addWidget(sp, 1)
         h = QHBoxLayout()
         for t, tip, fn in (('⏮', 'Başa dön', lambda: self.seek(0)), ('◀', 'Önceki kare (←)', lambda: self.seek(self.i - 1)), ('▶ Oynat', 'Oynat / durdur (Boşluk)', self.toggle), ('▶', 'Sonraki kare (→)', lambda: self.seek(self.i + 1)), ('⚠ Sonraki zayıf kare', 'Güveni düşük bir sonraki bölgeye git (Z)', self.next_weak)):
@@ -112,13 +136,14 @@ class Main(QMainWindow):
                 self.b_play = b
         self.speed = QComboBox(); [self.speed.addItem(t, k) for t, k in (('1×', 1.), ('0,5×', .5), ('0,25×', .25), ('2×', 2.))]; h.addWidget(self.speed); h.addStretch(1); self.lab = QLabel(''); h.addWidget(self.lab); m.addLayout(h)
         self.tl = Timeline(); self.tl.seek.connect(self.seek); self.tl.selection.connect(lambda a, b: self._enable()); m.addWidget(self.tl); L.addWidget(mid, 1)
-        self.tabs = QTabWidget(); self.tabs.setFixedWidth(322); L.addWidget(self.tabs); self._tab_fix(); self._tab_export()
+        self.tabs = QTabWidget(); self.tabs.setFixedWidth(312); L.addWidget(self.tabs); self._tab_fix(); self._tab_export()
         for k, fn in (('Space', self.toggle), ('Left', lambda: self.seek(self.i - 1)), ('Right', lambda: self.seek(self.i + 1)), ('Home', lambda: self.seek(0)), ('End', lambda: self.seek(self.n - 1)), ('Z', self.next_weak), ('Ctrl+Z', self.undo)):
             QShortcut(QKeySequence(k), self, fn)
         mb = self.menuBar(); f = mb.addMenu('Dosya')
         for t, k, fn in (('Video aç…', 'Ctrl+O', self.add_videos), ('Görüntü dizisi klasörü aç…', '', self.add_folder), ('Projeyi aç…', 'Ctrl+Shift+O', self.open_project), ('Projeyi kaydet…', 'Ctrl+S', self.save_project)):
             a = QAction(t, self); a.triggered.connect(fn); a.setShortcut(k) if k else None; f.addAction(a)
-        y = mb.addMenu('Yardım'); a = QAction('Kullanım kılavuzu', self); a.triggered.connect(self.guide); y.addAction(a); a = QAction('Hakkında ve lisanslar', self); a.triggered.connect(self.about); y.addAction(a)
+        y = mb.addMenu('Yardım'); a = QAction('Güncellemeleri denetle', self); a.triggered.connect(lambda: self.check_update(True)); y.addAction(a); self.a_auto = QAction('Kendiliğinden güncelle', self); self.a_auto.setCheckable(True); self.a_auto.setChecked(self.set.value('guncelle', 'evet') != 'hayir'); self.a_auto.toggled.connect(lambda x: self.set.setValue('guncelle', 'evet' if x else 'hayir')); y.addAction(self.a_auto); y.addSeparator()
+        a = QAction('Kullanım kılavuzu', self); a.triggered.connect(self.guide); y.addAction(a); a = QAction('Hakkında ve lisanslar', self); a.triggered.connect(self.about); y.addAction(a)
 
     def _tab_fix(self):
         w = QWidget(); v = QVBoxLayout(w)
@@ -165,7 +190,7 @@ class Main(QMainWindow):
     # ------------------------------------------------------------------------------------------------ state
     def _enable(self):
         run = self.w is not None; hv = self.take is not None; hm = self.motion is not None; sel = bool(self.tl.sel and self.tl.sel[1] > self.tl.sel[0])
-        self.b_find.setEnabled(hv and not run); self.b_run.setEnabled(hv and not run); self.b_stop.setVisible(run); self.b_exp.setEnabled(hm and not run); self.k_sel.setEnabled(sel)
+        self.b_find.setEnabled(hv and not run); self.b_run.setEnabled(hv and not run); self.b_stop.setVisible(run); self.u_btn.setEnabled(not run); self.b_rem.setEnabled(hv and not run and len(self.take.paths) > 1); self.b_exp.setEnabled(hm and not run); self.k_sel.setEnabled(sel)
         for b in self.sel_b:
             b.setEnabled(hm and sel and not run)
         for b in self.cal:
@@ -188,9 +213,9 @@ class Main(QMainWindow):
     def _failed(self, msg):
         if self.w is not None:
             self.w.wait(); self.w = None
-        self.bar.setValue(0); self.stat.setText('Durduruldu' if not msg else 'Tamamlanamadı'); self._enable()
+        kept, self.kept = self.kept, False; self.bar.setValue(0); self.stat.setText(('Durduruldu' if not msg else 'Tamamlanamadı') + (' · ölçümler saklandı, “Hareketi yakala” kaldığı yerden sürdürür' if kept else '')); self._enable()
         if msg:
-            self.last_error = msg
+            msg += '\n\nYapılan ölçümler saklandı. “Hareketi yakala” düğmesine yeniden bastığınızda kaldığı yerden sürer.' if kept else ''; self.last_error = msg
             if not getattr(self, 'quiet', False):
                 QMessageBox.warning(self, 'MocapStudio', msg)
 
@@ -235,6 +260,22 @@ class Main(QMainWindow):
             return
         self.pause(); self.take = self.motion = None; self.n = 0; self.lst.clear(); self.person.clear(); self.vv.set_image(None); self.vv.set_overlay([]); self.vv.set_boxes([]); self.v3.set_motion(None); self.tl.set_clip(0, 30); self.tl.ignore = []; self.tl.marks = {}
         self.opt = copy.deepcopy(DEFAULTS); self.hist = []; self._sync(); self.info.setText(''); self._enable()
+
+    def remove_video(self):
+        """Takes one camera out; the measurements of the others stay valid."""
+        t, r = self.take, self.lst.currentRow()
+        if self.w is not None or t is None or len(t.paths) < 2 or not 0 <= r < len(t.paths):
+            return
+        rest = [i for i in range(len(t.paths)) if i != r]; s = {**t.settings, 'fps': t.videos[0].fps, 'persons': None}
+        if r == 0:                                                      # corrections belong to the time line of the first camera
+            s['person'] = max(t.persons()[0][1], 0) if t.people else s['person']; o = copy.deepcopy(DEFAULTS); o.update({k: self.opt[k] for k in ('height', 'camera_moves')}); self.opt = o; self.hist = []
+        q = Take(self.models, [t.paths[i] for i in rest], s, self.opt)
+
+        def done(_):
+            self._opened(q); q.people = [t.people[i] for i in rest] if t.people else []; self._sync(); self._people_list()
+            if len(t.raws) == len(t.paths):
+                q.raws = [t.raws[i] for i in rest]; q.measured = [t.measured[0], t.measured[1], t.measured[2], s['person'], []] if t.measured else None; self.run_solve()
+        self._start(lambda w: q.open(), done, 'Video okunuyor…')
 
     def _pick_cam(self, r):
         if self.take is not None and 0 <= r < len(self.take.videos):
@@ -325,15 +366,35 @@ class Main(QMainWindow):
         if self.take is None or not self._models_ready():
             return
         t = self.take; t.settings.update(self._settings()); t.options = self.opt
+        if t.ready():                                                   # nothing the networks see has changed
+            self.run_solve(); return
 
         def fn(w):
             an = self.analyzer()
             if not t.people:
                 t.find_people(an, lambda f, e: w.report(.1 * f, f'Kişiler aranıyor… %{100 * f:.0f}'))
-            slow = ' · ekran kartı bulunamadı, işlemciyle yavaş çalışır' if an.make.device == 'cpu' else ''
-            t.detect(an, None, lambda f, e: w.report(.1 + .82 * f, f'Yakalanıyor… %{100 * f:.0f} · kalan yaklaşık {duration(e)}' + slow))
+            w.report(.1, 'Süre tahmin ediliyor…'); r = t.estimate(an), an.slow(); print('tahmini süre (sn):', {k: round(v) for k, v in r[0].items()}, an.make.device, r[1], len(t.videos[0]), 'kare', len(t.videos), 'kamera'); return r
+        self._start(fn, lambda r: self._plan(*r), 'Modeller yükleniyor…')
+
+    def _plan(self, est, slow):
+        """Long measurements start only after the user has seen how long they take."""
+        t = self.take; q = t.settings['quality']; names = [(self.q.itemText(i), self.q.itemData(i)) for i in range(self.q.count())]
+        if est.get(q, 0) > 900 and not getattr(self, 'quiet', False):
+            b = QMessageBox(self); b.setWindowTitle('Tahmini süre'); b.setText('Bu ölçüm bu bilgisayarda uzun sürecek:\n\n' + '\n'.join(f'•  {n}: yaklaşık {duration(est[k])}' for n, k in names))
+            b.setInformativeText((f'Yapay zekâ işlemciyle çalışıyor ({slow}).\n\n' if slow else '') + 'Süre videonun uzunluğuyla orantılıdır; önce kısa bir bölümle denemek en iyisidir. Ölçümler ara ara saklanır: durdurursanız ya da bilgisayar kapanırsa kaldığı yerden sürer.')
+            pick = {b.addButton(n, QMessageBox.AcceptRole): k for n, k in names}; b.addButton('Vazgeç', QMessageBox.RejectRole); b.exec(); q = pick.get(b.clickedButton())
+            if q is None:
+                self.bar.setValue(0); self.stat.setText('Hazır'); return
+            self.q.setCurrentIndex(self.q.findData(q)); t.settings['quality'] = q
+        tail = f' · {slow}, işlemciyle çalışıyor' if slow else ''
+
+        def step(w, f, e):
+            self.kept = True; w.report(.1 + .82 * f, f'Yakalanıyor… %{100 * f:.0f} · kalan yaklaşık {duration(e)}' + tail)
+
+        def fn(w):
+            t.detect(self.analyzer(), None, lambda f, e: step(w, f, e)); self.kept = True
             return t.solve(lambda f, s: w.report(.92 + .08 * f, s + '…'))
-        self._start(fn, self._solved, 'Modeller yükleniyor…')
+        self._start(fn, self._solved, 'Yakalanıyor…')
 
     def run_solve(self):
         if self.take is None or not self.take.raws:
@@ -343,7 +404,7 @@ class Main(QMainWindow):
         t = self.take; t.options = copy.deepcopy(self.opt); self._start(lambda w: t.solve(lambda f, s: w.report(f, s + '…')), self._solved, 'Çözülüyor…')
 
     def _solved(self, m):
-        self.motion = m; self.first = m.meta.get('first', 0); self.tl.set_motion(m, self.first); self.tl.ignore = self.opt['ignore']; self.tl.marks = {'nötr': self.opt['neutral'], 'bakış': self.opt['look']}
+        self.kept = False; self.motion = m; self.first = m.meta.get('first', 0); self.tl.set_motion(m, self.first); self.tl.ignore = self.opt['ignore']; self.tl.marks = {'nötr': self.opt['neutral'], 'bakış': self.opt['look']}
         if self.person.count() == 0 and self.take.people:
             self._people_list()
         self.v3.set_motion(m); self._boxes(); c = m.conf; q = lambda k: f'%{100 * float(np.mean(c[k])):.0f}'
@@ -352,10 +413,14 @@ class Main(QMainWindow):
             s += '\nBacaklar görünmüyor: ayakta duruş varsayıldı.'
         if m.meta.get('moving_camera'):
             s += '\nHareketli kamera algılandı ve telafi edildi.'
-        if len(self.take.raws) == 1:
+        if self.take.match == 'yok':
+            s += '\nVideolar aynı anı göstermiyor gibi duruyor: yalnızca 1. kamera kullanıldı. Ötekini kullanmak için 1. videoyu seçip “Çıkar” deyin.'
+        if len(self.take.raws) == 1 or self.take.match == 'yok':
             s += '\nTek kamera: güven derinlik hatasını göstermez, sonucu yandan da izleyin.'
-        if len(self.take.raws) > 1:
+        elif self.take.shifts:
             s += f'\n{len(self.take.raws)} kamera birleştirildi (kayma: {", ".join(str(x) for x in self.take.shifts)} kare).'
+            if self.take.match == 'zayif':
+                s += ' Uyum zayıf: videoların aynı anı gösterdiğini denetleyin.'
         self.info.setText(s); self.seek(self.i)
 
     # ------------------------------------------------------------------------------------------------ corrections
@@ -457,7 +522,7 @@ class Main(QMainWindow):
 
     def save_project(self, _=False, path=None):
         if self.take is None or not self.take.raws:
-            return
+            self.stat.setText('Kaydedilecek ölçüm yok. Yarım kalan ölçümler zaten ayrıca saklanır.'); return
         p = path or QFileDialog.getSaveFileName(self, 'Projeyi kaydet', self.path or self.name.text() + '.mocapstudio', 'MocapStudio projesi (*.mocapstudio)')[0]
         if p:
             self.path = p; t = self.take; t.options = self.opt; self._start(lambda w: t.save(p), lambda _: self.stat.setText('Proje kaydedildi'), 'Kaydediliyor…')
@@ -474,6 +539,8 @@ class Main(QMainWindow):
                 w.setCurrentIndex(max(w.findData(t.settings.get(k)), 0))
             if t.motion is not None:
                 self._solved(t.motion)
+            elif len(t.raws) == len(t.paths):                           # measured, but never solved
+                self.run_solve()
         self._start(lambda w: Take.load(p, self.models).open(), done, 'Proje açılıyor…')
 
     def guide(self):
@@ -483,9 +550,39 @@ class Main(QMainWindow):
         QMessageBox.about(self, 'MocapStudio', f'<b>MocapStudio {__version__}</b><br>Videodan gövde, parmak, yüz ve göz hareketi yakalama.<br><br>Kullanılan bileşenler: SAM 3D Body (Meta, SAM License), MHR gövde modeli (Apache-2.0), RTMW ve YOLOX (OpenMMLab, Apache-2.0), MediaPipe (Apache-2.0), '
                           'ICT-FaceKit yüz modeli (USC, MIT), ONNX Runtime (MIT), Qt / PySide6 (LGPL-3.0). Tam metinler LISANSLAR klasöründedir.')
 
+    # ------------------------------------------------------------------------------------------------ updates
+    def check_update(self, ask=False):
+        """Looks for a newer version in the background. Never disturbs a running capture: files are exchanged at the next start."""
+        if self.upd is not None or self.setup or self.u_box.isVisible() or not ask and not self.a_auto.isChecked():
+            return
+        if not update.installed():
+            if ask:
+                QMessageBox.information(self, 'MocapStudio', 'Bu kopya kaynak koddan çalışıyor, kendini güncelleyemez.')
+            return
+
+        def fn(w):
+            m = update.check(__version__); return m and (m, *update.prepare(m, lambda f: w.report(f, ''), lambda: w.stop))
+
+        def end(r=None, bad=None):
+            self.upd.wait(); self.upd = None
+            if r:
+                self.setup = r[2] if r[1] == 'kurulum' else None; self.u_text.setText(f'<b>Sürüm {r[0]["version"]} hazır.</b><br>' + html.escape(r[0].get('notes', '')) + ('' if self.setup else '<br>Programı bir sonraki açışınızda da kendiliğinden kurulur.')); self.u_box.show(); self._enable()
+            elif ask and not getattr(self, 'quiet', False):
+                QMessageBox.information(self, 'MocapStudio', f'En yeni sürümü kullanıyorsunuz ({__version__}).' if bad is None else 'Güncelleme denetlenemedi:\n' + bad)
+        self.upd = Worker(fn, self); self.upd.ok.connect(end); self.upd.fail.connect(lambda s: end(None, s)); self.upd.start()
+
+    def apply_update(self):
+        if self.w is None and self.close():
+            update.restart(self.setup); QApplication.quit()
+
     def closeEvent(self, e):
         if self.w is not None:
-            self.w.stop = True; self.w.wait(15000)
+            if self.kept and not getattr(self, 'quiet', False) and QMessageBox.question(self, 'MocapStudio', 'Ölçüm sürüyor. Şimdi kapatırsanız yapılan kısım saklanır ve aynı videoyla kaldığı yerden sürer.\n\nProgram kapatılsın mı?') != QMessageBox.Yes:
+                e.ignore(); return
+        if self.w is not None:                                          # the picture being measured is finished, then the state is written
+            self.stop(); QApplication.setOverrideCursor(Qt.WaitCursor); self.w.wait(180000); QApplication.restoreOverrideCursor()
+        if self.upd is not None:
+            self.upd.stop = True; self.upd.wait(20000)
         if self.an is not None:
             self.an.close()
         e.accept()
@@ -494,7 +591,8 @@ class Main(QMainWindow):
 def main():
     from PySide6.QtGui import QSurfaceFormat
     f = QSurfaceFormat(); f.setVersion(3, 3); f.setProfile(QSurfaceFormat.CoreProfile); f.setSamples(4); f.setDepthBufferSize(24); QSurfaceFormat.setDefaultFormat(f)
-    app = QApplication(sys.argv); app.setApplicationName('MocapStudio'); app.setStyle('Fusion'); app.setStyleSheet(QSS); w = Main(); w.show()
+    app = QApplication(sys.argv); app.setApplicationName('MocapStudio'); app.setStyle('Fusion'); app.setStyleSheet(QSS); w = Main(); w.showMaximized() if app.primaryScreen().availableGeometry().width() < 1500 else w.show()
+    print(f'MocapStudio {__version__} açıldı'); QTimer.singleShot(1500, update.confirm); QTimer.singleShot(4000, w.check_update)
     p = [x for x in sys.argv[1:] if os.path.exists(x)]
     if p:
         QTimer.singleShot(200, lambda: w.load_project(p[0]) if p[0].endswith('.mocapstudio') else w.load_videos(p))

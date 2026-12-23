@@ -4,8 +4,8 @@ setlocal
 title MocapStudio kurulumu
 set "P=%~dp0kurulum-parcalari\MocapStudio-Kurulum.exe"
 set "OUT=%TEMP%\MocapStudio-Kurulum.exe"
-set "SIZE=148679010"
-set "SHA=cdf5b351cb6330c29fa3a4ed2b96c13aa77ef0b13cb69af3654dc7b2bfb98fb0"
+set "SIZE=148680569"
+set "SHA=6a71b713cd18f73762de1ee8239113dbf291bc6e67422be5a3e2870ab52874d0"
 
 for %%N in (001 002 003 004) do if not exist "%P%.%%N" goto missing
 

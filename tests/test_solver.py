@@ -189,6 +189,68 @@ def test_still_camera_is_not_fooled_by_something_passing():
     R, moving = camera_rotations(cm.result(), K, 480, 640); e = np.degrees(np.abs(rot.mat_to_rotvec(R)[:, 1] - true)).max(); print('dönen kamera en kötü hata °', e); assert moving and e < 1.0
 
 
+
+def test_long_clips_are_solved_in_windows():
+    """Version 1.0 failed on every clip longer than one window (528 frames)."""
+    from types import SimpleNamespace
+    from mocapstudio.engine.solve import Cam, windows
+    n = 1636; r = np.random.default_rng(2); raw = SimpleNamespace(n=n, K=np.array([[900., 0, 540], [0, 900, 960], [0, 0, 1]]), kp=np.zeros((n, 133, 3)), seen=np.ones(n, bool), box=np.zeros((n, 5)), w=1080, h=1920, hands=np.zeros((n, 2, 21, 2)), hands_s=np.zeros((n, 2)))
+    cam = Cam(raw, rot.rotvec_to_mat(r.normal(0, .2, (n, 3))), r.normal(0, .1, (n, 3)) + [0, 0, 4], 0, n); X = r.normal(0, .5, (n, 5, 3)); uv, z = cam.project(X); seen = np.zeros(n, bool)
+    for a, b in windows(n):
+        p, q = cam.project(X[a:b], a, b); assert np.allclose(p, uv[a:b]) and np.allclose(q, z[a:b]); seen[a:b] = True
+    assert seen.all() and len(windows(n)) > 1 if isinstance(windows(n), list) else seen.all()
+
+
+def test_stopped_measurement_continues():
+    import tempfile
+    from types import SimpleNamespace
+    from mocapstudio.engine import detect as D
+    calls = []
+
+    class Fake(D.Analyzer):
+        def model(self, k):
+            return SimpleNamespace()
+
+        def _measure(self, k, rgb, video, people, box, K, r, sam, cand, hsize, lines, ex, key, look, views, fingers, face):
+            calls.append(k); r['kp'][k] = k; hsize[:, k] = k + 1; ex(rgb, box[k])
+            if k in key:
+                sam['k'].append(k); [sam[c].append(np.full(3, k, np.float32)) for c in sam if c != 'k']
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, 'v.mp4'); open(f, 'w').close(); n = 90; pick = np.arange(n) // 2             # 30 pictures per second on a 60 fps time line
+
+        class V(SimpleNamespace):
+            def __len__(self): return n
+            def metadata_focal(self): return None
+            def frames(self, a, b): return ((k, np.full((64, 48, 3), 100, np.uint8)) for k in range(a, b))
+        v = V(path=f, files=None, fps=60.0, w=48, h=64, pick=pick); people = dict(tracks=[dict(start=4, box=np.tile([4., 4, 40, 60, .9], (80, 1)))], H=np.zeros((n, 3, 3)), cam_err=np.zeros(n))
+
+        def run(cache, stop=None):
+            def pr(f_, e):
+                if stop and f_ > stop:
+                    raise D.Cancelled
+            try:
+                return Fake(d, 'cpu', cache=cache).analyze(v, people, 0, 'dengeli', progress=pr)
+            except D.Cancelled:
+                return None
+        whole = run(False); once = len(calls); c = os.path.join(d, 'ara'); calls.clear(); assert run(c, .3) is None and run(c, .7) is None; a = Fake(d, 'cpu', cache=c)
+        left = a.left(v, people, 0, 'dengeli', D.intrinsics(48, 64)); parts = run(c); assert len(calls) == once == 40, (len(calls), once); assert 0 < left[0] < 20, left
+        again = run(c); assert len(calls) == once                                                          # finished: nothing is measured twice
+        for q in (parts, again):
+            for k, x in whole.__dict__.items():
+                assert np.array_equal(np.asarray(x), np.asarray(q.__dict__[k]), equal_nan=np.asarray(x).dtype.kind == 'f'), k
+        assert (whole.kp[5:84:2] == whole.kp[4:83:2]).all() and whole.stride == 3, whole.stride
+
+
+def test_cameras_that_do_not_belong_together():
+    from mocapstudio.engine.multicam import agreement
+    assert [agreement([a], e) for a, e in ((1.55, .22), (1.6, .36), (1.1, .3), (.5, .2), (.85, .51), (.47, 2.2))] == ['iyi', 'iyi', 'zayif', 'zayif', 'yok', 'yok']
+
+
+def test_update_versions():
+    from mocapstudio import __version__, update
+    assert update.number('1.10.0') > update.number('1.9.3') > update.number('1.9') and not update.installed() and update.at_start() is False and len(update.number(__version__)) == 3
+
+
 if __name__ == '__main__':
     import time
     for k, f in list(globals().items()):

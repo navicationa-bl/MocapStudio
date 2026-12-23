@@ -1,6 +1,8 @@
 """Stage 1: everything that needs the neural networks. Produces a `Raw` record that the solver can re-use without the video."""
+import hashlib
 import json
 import os
+import pickle
 import time
 import cv2
 import numpy as np
@@ -13,6 +15,53 @@ QUALITY = {'en_yuksek': dict(stride=1, det=1, views=8, face=5), 'dengeli': dict(
 
 class Cancelled(Exception):
     pass
+
+
+def cache_dir():
+    """Where unfinished and finished measurements are kept, so that a stopped or failed capture never starts from zero."""
+    e = os.environ.get('MOCAP_CACHE')
+    if e:
+        return e
+    b = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.local', 'share')
+    return os.path.join(b, 'MocapStudio', 'ara')
+
+
+class Checkpoint:
+    """One file per video, person and quality. Written every few minutes while measuring and once more, complete, at the end."""
+    VERSION, EVERY, KEEP = 2, 240.0, 12
+
+    def __init__(self, folder, video, what, box):
+        src = video.path if video.files is None else video.files[0]; st = os.stat(src); self.t, self.cost, self.box = time.time(), 0.0, box
+        k = json.dumps([self.VERSION, os.path.abspath(src), st.st_size, int(st.st_mtime), len(video), round(video.fps, 3), video.w, video.h, what], default=float)
+        self.path = os.path.join(folder, hashlib.sha1(k.encode()).hexdigest()[:20] + '.ara'); self.folder = folder
+
+    def load(self):
+        try:
+            with open(self.path, 'rb') as f:
+                s = pickle.load(f)
+            a, b = s['box'], self.box; ok = np.isfinite(a[:, 0]) & np.isfinite(b[:, 0])       # the same person, even if the detector moved by a hair
+            if a.shape == b.shape and (np.isfinite(a[:, 0]) == np.isfinite(b[:, 0])).mean() > 0.97 and np.abs(a[ok, :4] - b[ok, :4]).mean() < 0.05 * (b[ok, 3] - b[ok, 1]).mean():
+                return s
+        except Exception:
+            pass
+        return None
+
+    def due(self):
+        return time.time() - self.t > max(self.EVERY, 40 * self.cost)
+
+    def save(self, state):
+        """Never lets a full disk stop the measurement."""
+        t = time.time()
+        try:
+            os.makedirs(self.folder, exist_ok=True); tmp = self.path + '.tmp'
+            with open(tmp, 'wb') as f:
+                pickle.dump({**state, 'box': self.box}, f, protocol=4)
+            os.replace(tmp, self.path); old = sorted((os.path.join(self.folder, x) for x in os.listdir(self.folder) if x.endswith('.ara')), key=os.path.getmtime)
+            for x in old[:-self.KEEP]:
+                os.remove(x)
+        except OSError as e:
+            print('ara kayıt yazılamadı:', e)
+        self.t = time.time(); self.cost = self.t - t
 
 
 class Raw:
@@ -165,9 +214,9 @@ class Tracker:
 
 
 class Analyzer:
-    def __init__(self, models, device='auto', threads=0, log=None):
+    def __init__(self, models, device='auto', threads=0, log=None, cache=True):
         from .runtime import session_factory
-        self.dir = models; self.make = session_factory(device, threads); self.log = log or (lambda s: None)
+        self.cache = cache_dir() if cache is True else cache or None; self.dir = models; self.make = session_factory(device, threads); self.log = log or (lambda s: None)
         self._m = {}
 
     def model(self, k):
@@ -213,14 +262,57 @@ class Analyzer:
                     cam_err=np.array(cm.err[:n]) if cm and len(cm.H) == n else np.zeros(n))
 
     # -- measurements ------------------------------------------------------------------------------------------
+    def plan(self, video, people, person, quality, stride=None, box=None):
+        """Box per frame, frames to measure, frames for the 3D network, repeated frames (a 30 fps video on a 60 fps time line)."""
+        n = len(video)
+        if box is None:
+            t = people['tracks'][person]; box = np.full((n, 5), np.nan); s = t['start']; box[s:s + len(t['box'])] = t['box']
+        idx = np.nonzero(np.isfinite(box[:, 0]))[0]; pick = np.asarray(video.pick); same = np.zeros(n, bool); same[1:] = pick[1:n] == pick[:n - 1]; same[idx[0]] = False
+        new = idx[~same[idx]]                                           # quality settings are meant for 30 pictures per second
+        stride = stride or max(1, int(round(QUALITY[quality]['stride'] * video.fps * len(new) / len(idx) / 30)))
+        return box, idx, set(new[::stride].tolist()) | {int(new[-1])}, same, stride
+
+    def speed(self, video, people, person, K):
+        """Seconds for one call of the 3D network, and per quality for the light networks on one picture, measured on this computer."""
+        t = people['tracks'][person]; j = len(t['box']) // 2; b = t['box'][j]; img = Exposure()(video.frame(t['start'] + j), b); b = b[:4].copy(); sam = self.model('sam'); light = {}
+        for rep in range(3):                                            # the first call also warms up; on a fast card one more is needed for a fair value
+            t0 = time.time(); sam.infer([img], [b], np.asarray(K, float)[None], hands=True); deep = time.time() - t0
+            if rep and deep < 2 or deep > 6:
+                break
+        for k in [next(iter(QUALITY)), *QUALITY]:                       # the first one twice for the same reason
+            self.model('face').views = QUALITY[k]['face']; t0 = time.time(); q = self.model('pose')([img], [b])[0]; self.model('pose')([img], [b])
+            for s in (0, 1):
+                self.model('hand').candidates(img, q, s, QUALITY[k]['views'])
+            self.model('face')(img, q); light[k] = time.time() - t0
+        return deep, light
+
+    def left(self, video, people, person, quality, K):
+        """(pictures, 3D network calls) still to do, given what an earlier run has stored."""
+        _, idx, key, same, _ = self.plan(video, people, person, quality); c = self.checkpoint(video, people, person, quality, K); old = c.load() if c else None
+        a = 0 if old is None else (len(video) if 'raw' in old else old['next']); idx = idx[idx >= a]
+        return int((~same[idx]).sum()), sum(int(k) in key for k in idx)
+
+    def slow(self):
+        """Why the 3D network runs on the processor, or ''."""
+        if self.make.device == 'cpu':
+            return 'ekran kartı bulunamadı'
+        s = getattr(self._m.get('sam'), 'sessions', lambda: [])()
+        return 'ekran kartı bu modeli çalıştıramadı' if any(x.get_providers()[0] == 'CPUExecutionProvider' for x in s) else ''
+
+    def checkpoint(self, video, people, person, quality, K, stride=None, fingers=True, face=True):
+        box = self.plan(video, people, person, quality, stride)[0]
+        return Checkpoint(self.cache, video, [person, quality, bool(fingers), bool(face), round(float(K[0, 0]), 1)], box) if self.cache else None
+
     def analyze(self, video, people, person=0, quality='dengeli', K=None, progress=None, fingers=True, face=True, stride=None):
-        """Second pass on one person. Returns Raw."""
+        """Second pass on one person. Returns Raw. Continues an interrupted run of the same video, person and quality."""
         n = len(video); K = intrinsics(video.w, video.h, meta=video.metadata_focal()) if K is None else np.asarray(K, float)
-        t = people['tracks'][person]; box = np.full((n, 5), np.nan); s = t['start']; box[s:s + len(t['box'])] = t['box']
+        store = self.checkpoint(video, people, person, quality, K, stride, fingers, face); old = store.load() if store else None
+        if old and 'raw' in old:
+            return Raw(**old['raw'])
+        box, idx, key, same, stride = self.plan(video, people, person, quality, stride, old['box'] if old else None)
+        if old:
+            store.box = box
         seen = np.isfinite(box[:, 0])
-        stride = stride or QUALITY[quality]['stride']
-        idx = np.nonzero(seen)[0]
-        key = set(idx[::stride].tolist()) | {int(idx[-1])}
         r = dict(kp=np.zeros((n, 133, 3)), hands=np.full((n, 2, 21, 2), np.nan), hands_w=np.full((n, 2, 21, 3), np.nan), hands_s=np.zeros((n, 2)),
                  face_ok=np.zeros(n, bool), face_pts=np.full((n, 478, 3), np.nan, np.float32), face_local=np.full((n, 478, 3), np.nan, np.float32),
                  face_bs=np.zeros((n, 52), np.float32), face_R=np.repeat(np.eye(3)[None], n, 0), face_size=np.zeros(n), face_blur=np.zeros(n), face_spread=np.zeros(n), iris=np.zeros((n, 2, 4)))
@@ -230,50 +322,75 @@ class Analyzer:
             self.model('face').views = QUALITY[quality]['face']
         cand = [[[] for _ in range(n)] for _ in (0, 1)]; hsize = np.ones((2, n)); views = QUALITY[quality]['views']
         look = set(idx[np.linspace(0, len(idx) - 1, min(6, len(idx))).astype(int)].tolist()); lines = [np.zeros((0, 5))]
-        ex = Exposure(); t0 = time.time(); done = 0; total = len(idx) * 0.12 + len(key)
-        for k, rgb in video.frames(int(idx[0]), int(idx[-1]) + 1):
-            img = ex(rgb, box[k])
-            if k in look:
-                seg = scene_lines(img, [t['box'][k - t['start']][:4] for t in people['tracks'] if 0 <= k - t['start'] < len(t['box'])]); lines.append(np.c_[np.full(len(seg), k), seg])
-            b = box[k, :4].copy()
-            q = self.model('pose')([img], [b])[0]
-            good = q[:23, 2] > 0.4
-            if good.sum() >= 6:                                         # second look with a box tight around what was found
-                p = q[np.r_[:23, 91:133]]; p = p[p[:, 2] > 0.35, :2]
-                m = 0.06 * np.ptp(p, axis=0).max()
-                b2 = np.r_[np.minimum(p.min(0) - m, b[:2] + 0.12 * (b[2:] - b[:2])), np.maximum(p.max(0) + m, b[2:] - 0.12 * (b[2:] - b[:2]))]
-                b2 = np.r_[np.maximum(b2[:2], -0.05 * video.w), np.minimum(b2[2:], np.array([video.w, video.h]) * 1.05)]
-                if np.abs(b2 - b).max() > 0.05 * (b[3] - b[1]):
-                    q2 = self.model('pose')([img], [b2])[0]
-                    if q2[:23, 2].mean() > q[:23, 2].mean() - 0.02:
-                        q, b = q2, b2
-            r['kp'][k] = q
-            if fingers:
-                for s_ in (0, 1):
-                    cand[s_][k], hsize[s_][k] = self.model('hand').candidates(img, q, s_, views)
-            if face:
-                f = self.model('face')(img, q)
-                if f is not None and _face_agrees(f, q):
-                    r['face_ok'][k] = True
-                    r['face_pts'][k], r['face_local'][k], r['face_bs'][k], r['face_R'][k], r['face_size'][k] = f['pts'], f['local'], f['bs'], f['R'], f['size']
-                    r['iris'][k], r['face_spread'][k] = f['iris'], f['spread']
-                    r['face_blur'][k] = sharpness(img, f['pts'])
-            if k in key:
-                o = self.model('sam').infer([img], [b], K[None], hands=fingers)
-                sam['k'].append(k)
-                for c in ('rots', 'kp3d', 'cam_t', 'kp2d', 'scale', 'shape'):
-                    sam[c].append(o[c][0].astype(np.float32))
-                sam['hand_ok'].append(o['hand_ok'][0])
-                sam['hand2d'].append(o['hand2d'][0].astype(np.float32) if 'hand2d' in o else np.full((2, 21, 2), np.nan, np.float32))
-                sam['hand_box'].append(o['hand_box'][0] if 'hand_box' in o else np.full((2, 4), np.nan))
-            done += 0.12 + (k in key)
-            if progress:
-                progress(done / total, (time.time() - t0) / done * (total - done))
+        ex = Exposure(); start = int(idx[0]); light = 0.12; cost = lambda f: light * int((~same[f]).sum()) + sum(int(x) in key for x in f)
+        if old:
+            r, sam, cand, hsize, lines, ex, start = (old[c] for c in ('r', 'sam', 'cand', 'hsize', 'lines', 'ex', 'next'))
+        state = lambda k: dict(r=r, sam=sam, cand=cand, hsize=hsize, lines=lines, ex=ex, next=k)
+        total = cost(idx); before = done = cost(idx[idx < start]); t0 = time.time(); ready = start
+        try:
+            for k, rgb in video.frames(start, int(idx[-1]) + 1):
+                if same[k]:                                                 # the same picture again: nothing new to measure
+                    for v in r.values():
+                        v[k] = v[k - 1]
+                    for s_ in (0, 1):
+                        cand[s_][k], hsize[s_][k] = cand[s_][k - 1], hsize[s_][k - 1]
+                else:
+                    self._measure(k, rgb, video, people, box, K, r, sam, cand, hsize, lines, ex, key, look, views, fingers, face)
+                    done += light + (k in key)
+                ready = k + 1
+                if store and store.due():
+                    store.save(state(ready))
+                if progress:
+                    progress(done / total, (time.time() - t0) / max(done - before, 1e-6) * (total - done))
+        except BaseException:                                           # stopped, crashed or out of memory: keep what was measured
+            if store and ready > start:
+                store.save(state(ready))
+            raise
         if fingers:
             for s_ in (0, 1):
                 r['hands'][:, s_], r['hands_w'][:, s_], r['hands_s'][:, s_] = choose_hands(cand[s_], hsize[s_], views)
-        return Raw(n=n, fps=video.fps, w=video.w, h=video.h, K=K, box=box, seen=seen, H=people['H'], cam_err=people['cam_err'], quality=quality, stride=stride, lines=np.concatenate(lines),
-                   **r, **{'sam_' + c: np.array(v) for c, v in sam.items()})
+        out = Raw(n=n, fps=video.fps, w=video.w, h=video.h, K=K, box=box, seen=seen, H=people['H'], cam_err=people['cam_err'], quality=quality, stride=stride, lines=np.concatenate(lines),
+                  **r, **{'sam_' + c: np.array(v) for c, v in sam.items()})
+        if store:
+            store.save(dict(raw=dict(out.__dict__)))
+        return out
+
+    def _measure(self, k, rgb, video, people, box, K, r, sam, cand, hsize, lines, ex, key, look, views, fingers, face):
+        """All networks on one picture."""
+        img = ex(rgb, box[k])
+        if k in look:
+            seg = scene_lines(img, [t['box'][k - t['start']][:4] for t in people['tracks'] if 0 <= k - t['start'] < len(t['box'])]); lines.append(np.c_[np.full(len(seg), k), seg])
+        b = box[k, :4].copy()
+        q = self.model('pose')([img], [b])[0]
+        good = q[:23, 2] > 0.4
+        if good.sum() >= 6:                                         # second look with a box tight around what was found
+            p = q[np.r_[:23, 91:133]]; p = p[p[:, 2] > 0.35, :2]
+            m = 0.06 * np.ptp(p, axis=0).max()
+            b2 = np.r_[np.minimum(p.min(0) - m, b[:2] + 0.12 * (b[2:] - b[:2])), np.maximum(p.max(0) + m, b[2:] - 0.12 * (b[2:] - b[:2]))]
+            b2 = np.r_[np.maximum(b2[:2], -0.05 * video.w), np.minimum(b2[2:], np.array([video.w, video.h]) * 1.05)]
+            if np.abs(b2 - b).max() > 0.05 * (b[3] - b[1]):
+                q2 = self.model('pose')([img], [b2])[0]
+                if q2[:23, 2].mean() > q[:23, 2].mean() - 0.02:
+                    q, b = q2, b2
+        r['kp'][k] = q
+        if fingers:
+            for s_ in (0, 1):
+                cand[s_][k], hsize[s_][k] = self.model('hand').candidates(img, q, s_, views)
+        if face:
+            f = self.model('face')(img, q)
+            if f is not None and _face_agrees(f, q):
+                r['face_ok'][k] = True
+                r['face_pts'][k], r['face_local'][k], r['face_bs'][k], r['face_R'][k], r['face_size'][k] = f['pts'], f['local'], f['bs'], f['R'], f['size']
+                r['iris'][k], r['face_spread'][k] = f['iris'], f['spread']
+                r['face_blur'][k] = sharpness(img, f['pts'])
+        if k in key:
+            o = self.model('sam').infer([img], [b], K[None], hands=fingers)
+            sam['k'].append(k)
+            for c in ('rots', 'kp3d', 'cam_t', 'kp2d', 'scale', 'shape'):
+                sam[c].append(o[c][0].astype(np.float32))
+            sam['hand_ok'].append(o['hand_ok'][0])
+            sam['hand2d'].append(o['hand2d'][0].astype(np.float32) if 'hand2d' in o else np.full((2, 21, 2), np.nan, np.float32))
+            sam['hand_box'].append(o['hand_box'][0] if 'hand_box' in o else np.full((2, 4), np.nan))
 
 
 def _face_agrees(f, q):

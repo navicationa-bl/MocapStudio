@@ -3,6 +3,7 @@ import glob
 import os
 import re
 import cv2
+from .errors import UserError
 import numpy as np
 
 IMG = ('.jpg', '.jpeg', '.png', '.bmp', '.webp', '.tif', '.tiff')
@@ -19,7 +20,7 @@ class Video:
         if os.path.isdir(path):
             self.files = sorted([f for f in glob.glob(os.path.join(glob.escape(path), '*')) if f.lower().endswith(IMG)], key=_natural)
             if not self.files:
-                raise ValueError('Klasörde görüntü bulunamadı.')
+                raise UserError('Klasörde görüntü bulunamadı.')
             im = imread(self.files[0])
             self.h, self.w = im.shape[:2]
             self.fps = float(fps or 30.0)
@@ -33,7 +34,7 @@ class Video:
             ts.append(c.get(cv2.CAP_PROP_POS_MSEC) / 1000)
         ok, im = self._open().read()
         if not ts or not ok:
-            raise ValueError('Video çözülemedi: ' + os.path.basename(path))
+            raise UserError('Video çözülemedi: ' + os.path.basename(path))
         self.h, self.w = im.shape[:2]
         ts = np.array(ts)
         if len(ts) > 1 and (np.diff(ts) <= 0).mean() > 0.02:               # container without usable timestamps
@@ -55,7 +56,7 @@ class Video:
     def _open(self):
         c = cv2.VideoCapture(self.path)
         if not c.isOpened():
-            raise ValueError('Video açılamadı: ' + os.path.basename(self.path))
+            raise UserError('Video açılamadı: ' + os.path.basename(self.path))
         c.set(cv2.CAP_PROP_ORIENTATION_AUTO, 1)
         return c
 
@@ -146,7 +147,7 @@ def _natural(p):
 def imread(p):
     im = cv2.imdecode(np.fromfile(p, np.uint8), cv2.IMREAD_COLOR)               # works with non-ASCII Windows paths
     if im is None:
-        raise ValueError('Görüntü okunamadı: ' + os.path.basename(p))
+        raise UserError('Görüntü okunamadı: ' + os.path.basename(p))
     return im[:, :, ::-1].copy()
 
 
